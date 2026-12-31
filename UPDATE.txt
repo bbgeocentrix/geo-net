@@ -1,3 +1,47 @@
+GEO-NET v5.0 - popup icons (2026-12-31)
+English: icons in player drop-downs and dialog buttons. Not yet built or tested.
+Sinhala: player menus සහ dialog buttons වල icons. තවම build/test කර නැත.
+
+GEO-NET v5.0 - icons everywhere (2026-12-31)
+English: icons in menus, popups, settings and players. Not yet built or tested.
+Sinhala: menus, popups, settings, players වල icons. තවම build/test කර නැත.
+
+GEO-NET v5.0 - icons (2026-12-31)
+English: new vector icons; icons in dropdown menus. Not yet built or tested.
+Sinhala: නව icons; dropdown menus වල icons. තවම build/test කර නැත.
+
+GEO-NET v5.0 - site player controls (2026-12-31)
+English: DRM permission prompt for in-browser playback; controls on site full-screen players. Not yet built or tested.
+Sinhala: DRM permission; site player එකට controls. තවම build/test කර නැත.
+
+GEO-NET v5.0 - stream player (2026-12-31)
+English: Media3 player for faster streaming; detects HLS, DASH and direct videos on pages. Not yet built or tested.
+Sinhala: Media3 player; page වල videos හඳුනාගැනීම. තවම build/test කර නැත.
+
+GEO-NET v5.0 - turbo + player (2026-12-31)
+English: Turbo loading switch; 16 download connections option; full screen auto landscape; more player options. Not yet built or tested.
+Sinhala: Turbo loading; download connections 16; full screen auto landscape; player options. තවම build/test කර නැත.
+
+GEO-NET v5.0 - splash, rotation, speed (2026-12-31)
+English: centered black splash (2 s); 8 download connections by default; player rotation dropdown; more block lists. Not yet built or tested.
+Sinhala: කළු splash screen; download connections 8; player rotation dropdown; තවත් block lists. තවම build/test කර නැත.
+
+GEO-NET v5.0 - theme + settings (2026-12-31)
+English: themed buttons and bars; home rename/add bookmark; own host list URL; distinct menu icons; tool settings moved to Settings. Not yet built or tested.
+Sinhala: නව theme; home rename/bookmark; තමන්ගේ host list URL; වෙනස් menu icons; settings page එකට options. තවම build/test කර නැත.
+
+GEO-NET v5.0 - add-on list (2026-12-31)
+English: in-app Firefox add-on list; modern list popups; long-press menu stays below the finger; more host lists. Not yet built or tested.
+Sinhala: app එක ඇතුළේ Firefox add-on list; නව popups; තවත් host lists. තවම build/test කර නැත.
+
+GEO-NET v5.0 - menus + home (2026-12-31)
+English: 3 menus with different options; customizable home on new tab; one theme for full-screen pages. Not yet built or tested.
+Sinhala: වෙනස් options සහිත menus 3ක්; new tab එකේ customize කළ හැකි home; එකම theme. තවම build/test කර නැත.
+
+GEO-NET v5.0 - download dialog + menus (2026-12-31)
+English: download dialog (Normal/Boost, file info); crash guards; long-press and top/bottom/tools dropdowns; start/finish times; 3 more host lists; Firefox add-ons link; new theme. Not yet built or tested.
+Sinhala: download dialog (Normal/Boost, file විස්තර); crash ආරක්ෂණ; dropdown menus; start/finish වේලාව; host lists 3ක්; Firefox add-ons link; නව theme. තවම build/test කර නැත.
+
 GEO-NET v5.0 - background + settings update
 English: black page after background fixed; background media with notification; settings in categories without popups; extension install fixed
 Sinhala: background ගිහින් එද්දී black වීම හැදුවා; notification සමඟ background play; category අනුව settings page; extension install හැදුවා
