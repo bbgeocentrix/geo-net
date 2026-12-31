@@ -9,7 +9,6 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
-import org.json.JSONArray
 
 private fun MainActivity.copy(u: String) {
   getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", u))
@@ -61,12 +60,13 @@ fun MainActivity.buildSearchPanel(): View {
       val q = s.toString().trim()
       list.removeAllViews()
       if (!bar.hasFocus() || q.length < 2 || "://" in q || tabs.getOrNull(cur)?.private != false) return
+      val chosen = prefs.getString("engine", ENGINES[0].search)
+      val e = ENGINES.find { it.search == chosen } ?: ENGINES[0]
       Thread {
         val found = runCatching {
-          val c = java.net.URL("https://suggestqueries.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&q=" + Uri.encode(q)).openConnection()
+          val c = java.net.URL("https://" + e.suggest + Uri.encode(q)).openConnection()
           c.connectTimeout = 2000; c.readTimeout = 2000
-          val a = JSONArray(c.getInputStream().bufferedReader().use { it.readText() }).getJSONArray(1)
-          (0 until minOf(a.length(), 6)).map { a.getString(it) }
+          parseSuggestions(c.getInputStream().bufferedReader().use { it.readText() })
         }.getOrDefault(emptyList())
         runOnUiThread {
           if (!bar.hasFocus() || bar.text.toString().trim() != q) return@runOnUiThread

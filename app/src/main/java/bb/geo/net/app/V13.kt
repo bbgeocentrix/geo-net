@@ -24,7 +24,7 @@ fun Activity.immersive(on: Boolean) {
 }
 
 class DownloadsActivity : Activity() {
-  private val cats = listOf("All", "Video", "Audio", "Images", "Documents", "Apps", "Other")
+  private val cats = listOf("All", "Video", "Audio", "Images", "HTML", "PDF", "Text", "Documents", "Apps", "Other")
   private var cat = "All"
   private lateinit var box: LinearLayout
   private val handler = Handler(Looper.getMainLooper())
@@ -34,14 +34,9 @@ class DownloadsActivity : Activity() {
   }
 
   private fun category(j: Job): String {
-    val ext = j.name.substringAfterLast('.', "").lowercase()
-    return when {
-      j.mime.startsWith("video/") || ext in setOf("mp4", "mkv", "webm") -> "Video"
-      j.mime.startsWith("audio/") || ext in setOf("mp3", "m4a", "ogg") -> "Audio"
-      j.mime.startsWith("image/") || ext in setOf("jpg", "png", "webp", "gif") -> "Images"
-      ext == "apk" -> "Apps"
-      ext in setOf("pdf", "doc", "docx", "txt", "xlsx", "zip") -> "Documents"
-      else -> "Other"
+    return when (fileKind(j.name, j.mime)) {
+      "video" -> "Video"; "audio" -> "Audio"; "image" -> "Images"; "html" -> "HTML"; "pdf" -> "PDF"
+      "txt" -> "Text"; "apk" -> "Apps"; "doc", "zip" -> "Documents"; else -> "Other"
     }
   }
 
@@ -80,14 +75,38 @@ class DownloadsActivity : Activity() {
     items.forEachIndexed { i, j ->
       val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(32, 28, 32, 28)
-        background = glassDrawable(32f); setOnClickListener { details(j) }
+        background = glassDrawable(32f); setOnClickListener { if (j.uri != null) openMenu(j) else details(j) }
       }
-      card.addView(TextView(this).apply { text = labels[i]; setTextColor(Color.WHITE); textSize = 14f })
+      val side = (56 * resources.displayMetrics.density).toInt()
+      val row = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+      row.addView(ImageView(this).apply { thumb(context, j.uri, fileKind(j.name, j.mime)) }, LinearLayout.LayoutParams(side, side))
+      row.addView(TextView(this).apply { text = labels[i]; setTextColor(Color.WHITE); textSize = 14f; setPadding(24, 0, 0, 0) },
+        LinearLayout.LayoutParams(0, -2, 1f))
+      card.addView(row)
       if (j.state != "done") card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 100; progress = j.percent.toInt(); isIndeterminate = j.size <= 0 && j.state == "running"
       }, LinearLayout.LayoutParams(-1, -2))
       box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
+  }
+
+  private fun openMenu(j: Job) {
+    val uri = j.uri ?: return
+    val kind = fileKind(j.name, j.mime)
+    val names = mutableListOf("Open with device app", "Share", "Details / remove")
+    if (kind in setOf("video", "audio", "image", "html", "txt", "pdf")) names.add(0, "Open in built-in viewer")
+    val type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(j.name.substringAfterLast('.').lowercase()) ?: j.mime
+    AlertDialog.Builder(this).setTitle(j.name).setItems(names.toTypedArray()) { _, i ->
+      when (names[i]) {
+        "Open in built-in viewer" -> startActivity(Intent(this, ViewerActivity::class.java).setData(uri)
+          .putExtra("kind", kind).putExtra("name", j.name))
+        "Open with device app" -> send(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with"))
+        "Share" -> send(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+        else -> details(j)
+      }
+    }.show()
   }
 
   private fun details(j: Job) {

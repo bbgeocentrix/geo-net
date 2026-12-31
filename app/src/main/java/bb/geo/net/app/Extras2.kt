@@ -155,14 +155,18 @@ fun MainActivity.arrangeTop(top: LinearLayout) {
   val views = (0 until top.childCount).map { top.getChildAt(it) }
     .associateBy { it.contentDescription?.toString() ?: "Address" }
   top.removeAllViews()
-  (order("top_order", topNames) + "Address" + "Menu").distinct().forEach { n -> views[n]?.let { top.addView(it) } }
+  val extra = actions()
+  (order("top_order", topNames) + "Address" + "Menu").distinct().forEach { n ->
+    val v = views[n] ?: extra.find { it.name == n }?.let { a -> iconBtn(a.icon, a.name) { a.run() } }
+    v?.let { top.addView(it) }
+  }
 }
 
 fun MainActivity.customizeUi(): Unit = list("Customize", listOf("Top bar", "Bottom bar", "Mini menu",
   "Keep screen on" + mark(flag("keep_on")), "Reset all")) { i ->
   val all = actions().map { it.name }
   when (i) {
-    0 -> editOrder("top_order", topNames, topNames)
+    0 -> editOrder("top_order", topNames, (topNames + all).distinct())
     1 -> editOrder("bar_order", barDefault, all)
     2 -> editOrder("mini_order", miniDefault, all)
     3 -> flipPref("keep_on")
@@ -179,7 +183,10 @@ fun MainActivity.editOrder(key: String, def: List<String>, all: List<String>) {
   list("Tap an item to change", cur + "Add item" + "Done") { i ->
     val rest = all.filter { it !in cur }
     when {
-      i == cur.size -> list("Add", rest) { cur.add(rest[it]); save() }
+      i == cur.size ->
+        if (key != "mini_order" && cur.size >= 8) toast("This bar holds 8 items. Remove one first.")
+        else if (rest.isEmpty()) toast("Everything is already added")
+        else list("Add", rest) { cur.add(rest[it]); save() }
       i > cur.size -> recreate()
       else -> list(cur[i], listOf("Move up", "Move down", "Remove", "Replace")) { a ->
         when (a) {

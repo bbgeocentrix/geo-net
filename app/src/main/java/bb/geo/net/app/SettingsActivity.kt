@@ -73,9 +73,7 @@ class SettingsActivity : Activity() {
       }
       "search" -> {
         head("Search engine")
-        choose("engine", listOf("Google" to "google.com/search?q=", "DuckDuckGo" to "duckduckgo.com/?q=",
-          "Bing" to "bing.com/search?q=", "Yahoo" to "search.yahoo.com/search?p=",
-          "Startpage" to "startpage.com/sp/search?query=", "Brave" to "search.brave.com/search?q="))
+        choose("engine", ENGINES.map { it.name to it.search })
         head("Secure DNS")
         choose("doh", listOf("System (default)" to "", "Cloudflare" to "https://cloudflare-dns.com/dns-query",
           "Google" to "https://dns.google/dns-query", "AdGuard" to "https://dns.adguard-dns.com/dns-query",

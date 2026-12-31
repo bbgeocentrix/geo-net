@@ -59,10 +59,7 @@ fun MainActivity.closeAllTabs() {
 }
 
 fun MainActivity.engineMenu() {
-  val l = listOf("Google" to "google.com/search?q=", "DuckDuckGo" to "duckduckgo.com/?q=",
-    "Bing" to "bing.com/search?q=", "Yahoo" to "search.yahoo.com/search?p=",
-    "Startpage" to "startpage.com/sp/search?query=", "Brave" to "search.brave.com/search?q=",
-    "YouTube" to "youtube.com/results?search_query=")
+  val l = ENGINES.map { it.name to it.search }
   val now = prefs.getString("engine", l[0].second)
   dropdown(l.map { it.first }, lpX, lpY, l.map { if (it.second == now) R.drawable.ic_check else R.drawable.ic_search }) {
     prefs.edit().putString("engine", l[it].second).apply()

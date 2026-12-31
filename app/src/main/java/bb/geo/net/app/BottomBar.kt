@@ -8,7 +8,7 @@ import android.widget.PopupMenu
 
 class Act(val name: String, val icon: Int, val hold: (() -> Unit)? = null, val run: () -> Unit)
 
-fun MainActivity.actions() = listOf(
+fun MainActivity.actions(): List<Act> = listOf(
   Act("Back", R.drawable.ic_back, { historyNav(true) }) { tab.s.goBack() },
   Act("Forward", R.drawable.ic_forward, { historyNav(false) }) { tab.s.goForward() },
   Act("Bookmarks", R.drawable.ic_bookmark) { saved("marks") },
@@ -25,7 +25,27 @@ fun MainActivity.actions() = listOf(
   Act("Extension manager", R.drawable.ic_extension) { extensionManager() },
   Act("Block common ads", R.drawable.ic_shield) { blockCommonAds() },
   Act("Tools", R.drawable.ic_tools) { tools() },
-  Act("Extras", R.drawable.ic_plus) { extrasMenu() }
+  Act("Extras", R.drawable.ic_plus) { extrasMenu() },
+  Act("Downloads", R.drawable.ic_folder) { downloadList() },
+  Act("Settings", R.drawable.ic_settings) { settings() },
+  Act("Tabs", R.drawable.ic_tabs) { tabsDialog() },
+  Act("Close tab", R.drawable.ic_close) { closeTab(cur) },
+  Act("Find in page", R.drawable.ic_find) { ask("Find text") { if (it.isNotEmpty()) tab.s.finder.find(it, 0) } },
+  Act("Translate", R.drawable.ic_translate) { tab.s.loadUri("https://translate.google.com/translate?sl=auto&tl=si&u=" + android.net.Uri.encode(tab.url)) },
+  Act("QR scan", R.drawable.ic_qr) { toolsQr() },
+  Act("Voice search", R.drawable.ic_mic) { toolsVoice() },
+  Act("Search engines", R.drawable.ic_search) { engineMenu() },
+  Act("Copy URL", R.drawable.ic_copy) { copyText(tab.url) },
+  Act("Site info", R.drawable.ic_info) { siteInfo() },
+  Act("Page tools", R.drawable.ic_tools) { pageTools() },
+  Act("Play page video", R.drawable.ic_play) { playPageVideo() },
+  Act("Resource sniffer", R.drawable.ic_sniffer) { resourceSnifferMenu() },
+  Act("Scripts", R.drawable.ic_code) { scriptsMenu() },
+  Act("Passwords", R.drawable.ic_key) { passwordMenu() },
+  Act("Ad block", R.drawable.ic_shield) { hostsMenu() },
+  Act("Clear data", R.drawable.ic_delete) { clearMenu() },
+  Act("Home page", R.drawable.ic_home) { showHomeDashboard() },
+  Act("Exit", R.drawable.ic_exit) { exitDialog() }
 )
 
 val barDefault = listOf("Back", "Forward", "Bookmarks", "Home", "History", "Mini menu")
