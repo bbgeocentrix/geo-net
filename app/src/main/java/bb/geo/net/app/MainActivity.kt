@@ -36,7 +36,8 @@ class MainActivity : Activity() {
   lateinit var view: GeckoView
   lateinit var bar: EditText
   lateinit var prog: ProgressBar
-  lateinit var bottom: LinearLayout
+  var isFull = false
+  var detectBtn: ImageButton? = null
   lateinit var tabStrip: HorizontalScrollView
   lateinit var tabRow: LinearLayout
   val tab get() = tabs[cur]
@@ -121,6 +122,8 @@ class MainActivity : Activity() {
   override fun onActivityResult(q: Int, res: Int, d: Intent?) {
     super.onActivityResult(q, res, d)
     if (q == 9 && tabs.isNotEmpty()) onSettingsClosed(d?.getStringExtra("open"))
+    if (q == REQ_SITE_FILE) filePick?.invoke(if (res == RESULT_OK) d else null)
+    if (q == REQ_SHORTCUT_IMAGE && res == RESULT_OK) d?.data?.let { saveShortcutImage(it) }
     if (q == 4) d?.getStringArrayListExtra("android.speech.extra.RESULTS")?.firstOrNull()?.let { go(it) }
     if (q == 3) { if (res != RESULT_OK) finish() else if (prefs.getBoolean("first", true)) welcome() else start() }
     if (q == 5) toast(if (res == RESULT_OK) "Default browser set" else "Skipped")
@@ -132,6 +135,16 @@ class MainActivity : Activity() {
     }
   }
 
+  override fun onRequestPermissionsResult(q: Int, p: Array<out String>, r: IntArray) {
+    super.onRequestPermissionsResult(q, p, r)
+    if (q != REQ_SITE_PERMS) return
+    val granted = p.indices.filter { r.getOrNull(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }.map { p[it] }
+    // Location counts as granted when the user picks approximate only.
+    val ok = p.isNotEmpty() && p.all { it in granted || (it.endsWith("LOCATION") && granted.any { g -> g.endsWith("LOCATION") }) }
+    if (ok) androidPermCallback?.grant() else androidPermCallback?.reject()
+    androidPermCallback = null
+  }
+
   fun start() {
     apply()
     doh(prefs.getString("doh", "") ?: "")
@@ -140,6 +153,7 @@ class MainActivity : Activity() {
     Notify.ensureChannels(this)
     applyChromeGlass()
     allowExtensionInstalls()
+    siteNotifications()
     videoDetector()
 
     val root = LinearLayout(this).apply {
@@ -185,10 +199,14 @@ class MainActivity : Activity() {
     }
     siteBtn = iconBtn(R.drawable.ic_info, "Site info") { siteInfo() }
     top.addView(siteBtn)
+    detectBtn = iconBtn(R.drawable.ic_bookmark, "Bookmark and downloads") { detectMenu() }
+    top.addView(detectBtn)
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(iconBtn(R.drawable.ic_search, "Search engine") { engineMenu() })
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
-    top.addView(iconBtn(R.drawable.ic_add, "More") { addMenu() })
+    lateinit var more: ImageButton
+    more = iconBtn(R.drawable.ic_more, "Menu") { mainMenu(more) }
+    top.addView(more)
     root.addView(top)
     root.isFocusableInTouchMode = true
     root.addView(buildSearchPanel())
@@ -201,23 +219,6 @@ class MainActivity : Activity() {
 
     view = GeckoView(this)
     root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
-
-    bottom = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      setBackgroundColor(Color.parseColor("#CC101820"))
-      background = glassDrawable(0f, Color.parseColor("#CC101820"), Color.parseColor("#332F8CFF"))
-    }
-    bottom.addView(iconBtnWeighted(R.drawable.ic_back, "Back",
-      { if (tab.back) tab.s.goBack() }, { historyNav(true) }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_forward, "Forward",
-      { if (tab.fwd) tab.s.goForward() }, { historyNav(false) }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_star, "Bookmarks", { saved("marks") }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_home, "Home", { showHomeDashboard() }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_history, "History", { saved("history") }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_download, "Downloads", { downloadList() }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_tabs, "Tabs", { tabsDialog() }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_menu, "Menu", { browserMenu() }))
-    root.addView(bottom)
 
     setContentView(root)
     Downloads.load(this)
@@ -245,7 +246,7 @@ class MainActivity : Activity() {
     s.progressDelegate = object : GeckoSession.ProgressDelegate {
       override fun onPageStart(session: GeckoSession, url: String) {
         t.url = url; t.secure = false
-        if (tabs.getOrNull(cur) == t) foundVideos.clear()
+        if (tabs.getOrNull(cur) == t) { foundVideos.clear(); clearFoundFiles() }
         if (tabs.getOrNull(cur) == t) { showAddress(); prog.progress = 10 }
       }
       override fun onProgressChange(session: GeckoSession, p: Int) {
@@ -292,11 +293,6 @@ class MainActivity : Activity() {
           runOnUiThread { toast("Blocked by hosts") }
           return GeckoResult.fromValue(AllowOrDeny.DENY)
         }
-        if (prefs.getBoolean("blockpop", false) && request.isRedirect && request.triggerUri != null) {
-          val host = Uri.parse(t.url).host
-          if (host != null && host !in items("popups"))
-            return GeckoResult.fromValue(AllowOrDeny.DENY)
-        }
         return GeckoResult.fromValue(AllowOrDeny.ALLOW)
       }
       override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
@@ -311,7 +307,8 @@ class MainActivity : Activity() {
       }
     }
     watchMedia(s)
-    s.permissionDelegate = drmPermission()
+    s.permissionDelegate = sitePermissions()
+    s.promptDelegate = sitePrompts()
     s.contentDelegate = object : GeckoSession.ContentDelegate {
       override fun onCrash(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
       override fun onKill(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
@@ -331,7 +328,7 @@ class MainActivity : Activity() {
       }
       override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
         fullScreenUi(fullScreen)
-        bottom.visibility = if (fullScreen) View.GONE else View.VISIBLE
+        isFull = fullScreen
         if (fullScreen) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
       }
@@ -386,7 +383,8 @@ class MainActivity : Activity() {
       if (g.isEmpty() || members.size < 2) addTab(first)
       else if (done.add(g)) {
         val open = g in openGroups
-        tabRow.addView(chip("${g.take(14)} (${members.size}) ${if (open) "◂" else "▸"}", tabs.getOrNull(cur) in members).apply {
+        tabRow.addView(chip("${g.take(14)} (${members.size})", tabs.getOrNull(cur) in members).apply {
+          setCompoundDrawablesWithIntrinsicBounds(0, 0, if (open) R.drawable.ic_back else R.drawable.ic_forward, 0)
           setOnClickListener { if (open) openGroups.remove(g) else openGroups.add(g); refreshTabStrip() }
         })
         if (open) members.forEach { addTab(it) }
@@ -419,9 +417,11 @@ class MainActivity : Activity() {
       setTextColor(Color.WHITE); maxLines = if (wide) 2 else 1
       ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(px(8), 0, px(4), 0)
     }, if (wide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(px(96), -2))
-    val end = TextView(this).apply {
-      text = if (grouped) "⋮" else "✕"; textSize = 18f; gravity = Gravity.CENTER
-      setTextColor(if (grouped) tint else Color.WHITE)
+    val end = ImageView(this).apply {
+      setImageResource(if (grouped) R.drawable.ic_more else R.drawable.ic_close)
+      if (grouped) rotation = 90f
+      setColorFilter(if (grouped) tint else Color.WHITE)
+      setPadding(px(8), px(8), px(8), px(8))
     }
     fun menu() = android.widget.PopupMenu(this, end).apply {
       listOf("Close", "Set group", "Remove from group", "Copy URL").forEachIndexed { i, n -> menu.add(0, i, i, n) }
@@ -592,7 +592,7 @@ class MainActivity : Activity() {
   override fun onBackPressed() {
     if (::bar.isInitialized && bar.hasFocus()) { closeSearch(); showAddress(); return }
     when {
-      tabs.isNotEmpty() && bottom.visibility == View.GONE -> { tab.s.exitFullScreen(); bottom.visibility = View.VISIBLE; window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
+      tabs.isNotEmpty() && isFull -> { isFull = false; tab.s.exitFullScreen(); fullScreenUi(false); window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
       tabs.isNotEmpty() && tab.back -> tab.s.goBack()
       tabs.size > 1 -> closeBackTab()
       else -> exitDialog()

@@ -105,12 +105,7 @@ fun View.clearGlassBlur() {
 }
 
 fun MainActivity.applyChromeGlass() {
-  if (!prefs.getBoolean("glass_blur", true)) return
-  if (Build.VERSION.SDK_INT < 31) return
-  try {
-    // Throws if the bar is not built yet; the catch below handles that.
-    bottom.setBackgroundColor(Color.parseColor("#99101820"))
-  } catch (_: Exception) {}
+  // The bottom bar was removed; nothing else uses the glass tint.
 }
 
 fun MainActivity.toggleGlassBlur() {
@@ -202,7 +197,7 @@ fun MainActivity.maybePromptAutofill() {
     Handler(Looper.getMainLooper()).postDelayed({
       try {
         if (tabs.getOrNull(cur)?.url?.contains(host) == true)
-          toast("Saved login available — Tools → Autofill")
+          toast("Saved login available — Menu > Autofill")
       } catch (_: Exception) {}
     }, 800)
   }

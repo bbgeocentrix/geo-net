@@ -42,24 +42,34 @@ class SettingsActivity : Activity() {
     save(); page = p; col.removeAllViews()
     val pages = linkedMapOf(
       "general" to "General", "search" to "Search and DNS", "privacy" to "Privacy and security",
-      "look" to "Appearance", "media" to "Media and player", "data" to "Downloads and tabs",
+      "sites" to "Site permissions", "look" to "Appearance", "media" to "Media and player", "data" to "Downloads and tabs",
       "clear" to "Clear data", "advanced" to "Passwords, scripts and extensions", "about" to "About")
-    row("\u2190  ${pages[p] ?: "Settings"}", 22f) { onBackPressed() }
+    row(pages[p] ?: "Settings", 22f) { onBackPressed() }
+    (col.getChildAt(0) as TextView).setIcon(R.drawable.ic_back)
     when (p) {
       null -> {
-        pages.forEach { (k, n) -> row("$n  \u203a", 17f) { show(k) } }
+        pages.forEach { (k, n) -> row(n, 17f) { show(k) } }
         head("Protection")
-        listOf("hosts" to "Ad block / Hosts", "morehosts" to "More ad-block lists", "siteperms" to "Site permissions")
-          .forEach { (k, n) -> row("$n  \u203a", 17f) { done(k) } }
+        listOf("hosts" to "Ad block / Hosts", "morehosts" to "More ad-block lists")
+          .forEach { (k, n) -> row(n, 17f) { done(k) } }
         head("Data and tools")
         listOf("passwords" to "Passwords", "scripts" to "Scripts", "webext" to "WebExt scripts",
           "memory" to "Memory", "datasaver" to "Data saver")
-          .forEach { (k, n) -> row("$n  \u203a", 17f) { done(k) } }
+          .forEach { (k, n) -> row(n, 17f) { done(k) } }
       }
       "general" -> {
-        toggle("Turbo loading (blocks trackers and web fonts)", "turbo", false); toggle("JavaScript", "js", true); toggle("Block popups", "blockpop", false)
+        toggle("Turbo loading (blocks trackers and web fonts)", "turbo", false); toggle("JavaScript", "js", true)
         keep("home", "Homepage URL"); keep("ua", "Custom user agent (empty = default)")
         row("Set as default browser") { defaultBrowser() }
+      }
+      "sites" -> {
+        SITE_PERMS.forEach { (key, name, def) -> head(name); permission(key, def) }
+        head("Saved decisions")
+        row("Forget choices remembered for sites") { clear(StorageController.ClearFlags.PERMISSIONS); toast("Done") }
+        row("Android app permissions") {
+          startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:$packageName")))
+        }
       }
       "search" -> {
         head("Search engine")
@@ -85,7 +95,7 @@ class SettingsActivity : Activity() {
       }
       "look" -> {
         toggle("Dark mode (app + web)", "dark", true); toggle("Glass blur (Android 12+)", "glass_blur", true)
-        toggle("Hide tab strip", "hide_tabs", false); toggle("Hide bottom bar", "hide_bottom", false)
+        toggle("Hide tab strip", "hide_tabs", false)
         toggle("Compact mode", "compact", false); toggle("Always show progress bar", "always_prog", false)
         head("Menu layout")
         val cur = prefs.getInt("menu_style", 3)
@@ -127,9 +137,9 @@ class SettingsActivity : Activity() {
       "advanced" -> {
         toggle("Ask to save passwords", "ask_save_pwd", true); toggle("Lock password manager", "pwd_lock", true)
         toggle("Auto-inject scripts", "auto_script", false)
-        row("Password manager  \u203a") { done("passwords") }
-        row("Scripts  \u203a") { done("scripts") }
-        row("Hosts manager  \u203a") { done("hosts") }
+        row("Password manager") { done("passwords") }
+        row("Scripts") { done("scripts") }
+        row("Hosts manager") { done("hosts") }
       }
       "about" -> {
         row("GEO-NET v5.0 \u00b7 bb.geo.net.app") {}
@@ -138,6 +148,21 @@ class SettingsActivity : Activity() {
         row("Orientation follows the system sensor") {}
       }
     }
+  }
+
+  private fun permission(key: String, def: String) {
+    val values = listOf("ask", "off", "allow")
+    val now = prefs.getString("perm_$key", def)
+    val g = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+    listOf("Ask", "Off", "Allowed").forEachIndexed { i, n ->
+      g.addView(radio(n, i + 1, values[i] == now).apply { setPadding(0, 0, 40, 0) })
+    }
+    g.setOnCheckedChangeListener { _, id ->
+      prefs.edit().putString("perm_$key", values[id - 1]).apply()
+      // Gecko remembers answers per site, so clear them for the new setting to apply.
+      clear(StorageController.ClearFlags.PERMISSIONS)
+    }
+    col.addView(g)
   }
 
   private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()

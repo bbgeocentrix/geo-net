@@ -31,8 +31,12 @@ fun MainActivity.videoDetector() {
       override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
         val o = message as? JSONObject ?: return null
         val url = o.optString("url")
+        val kind = o.optString("kind")
+        val linked = o.optBoolean("linked")
+        addFoundFile(url, kind, linked)
+        if (linked || (kind != "video" && kind != "stream")) return null
         if (foundVideos.none { it.url == url }) {
-          if (foundVideos.isEmpty()) toast("Video found: Page menu > Play page video")
+          if (foundVideos.isEmpty()) toast("Video found: Menu > Play page video")
           foundVideos.add(0, Found(url, o.optString("type"), o.optString("page")))
           while (foundVideos.size > 30) foundVideos.removeAt(foundVideos.lastIndex)
         }
@@ -71,7 +75,7 @@ class StreamActivity : Activity() {
     val box = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()); addView(screen) }
     val bar = LinearLayout(this)
     fun button(t: String, f: (Button) -> Unit) = Button(this).apply { text = t; withIcon(t); setOnClickListener { f(this) }; bar.addView(this) }
-    button("Rotation ▾") { v ->
+    button("Rotation") { v ->
       val modes = listOf("Auto" to -1, "Sensor" to 10, "Portrait" to 7, "Landscape" to 6)
       PopupMenu(this, v).apply {
         modes.forEachIndexed { i, m -> menu.add(0, i, i, m.first) }
@@ -103,24 +107,4 @@ class StreamActivity : Activity() {
 
   override fun onStop() { super.onStop(); player?.pause() }
   override fun onDestroy() { player?.release(); player = null; super.onDestroy() }
-}
-
-/** Ask before a site uses the phone's DRM to play protected video. */
-fun MainActivity.drmPermission() = object : org.mozilla.geckoview.GeckoSession.PermissionDelegate {
-  override fun onContentPermissionRequest(
-    session: org.mozilla.geckoview.GeckoSession,
-    perm: org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
-  ): GeckoResult<Int>? {
-    val P = org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_PROMPT
-    if (perm.permission != org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS)
-      return GeckoResult.fromValue(P)
-    val answer = GeckoResult<Int>()
-    android.app.AlertDialog.Builder(this@drmPermission).setTitle("Protected video")
-      .setMessage("Allow ${Uri.parse(perm.uri).host} to play DRM video?")
-      .setPositiveButton("Allow") { _, _ -> answer.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW) }
-      .setNegativeButton("Block") { _, _ -> answer.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY) }
-      .setOnCancelListener { answer.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY) }
-      .showIcons()
-    return answer
-  }
 }

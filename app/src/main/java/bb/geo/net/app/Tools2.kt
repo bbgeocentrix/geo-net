@@ -38,7 +38,7 @@ fun MainActivity.tools() = list("Tools", listOf(
   "Hosts / Ad block", "Passwords", "Autofill", "Scripts", "WebExt scripts",
   "Site permissions", "Incognito options", "Media tools",
   "Tab groups", "QR scan", "Voice search", "Downloads",
-  "Hide bottom bar", "Remote debugging", "Custom DoH",
+  "Hide all bars", "Remote debugging", "Custom DoH",
   "Game mode", "View source", "Glass blur", "Bookmarks", "History",
   "System Autofill settings"
 )) { i ->
@@ -69,12 +69,7 @@ fun MainActivity.tools() = list("Tools", listOf(
     14 -> toolsQr()
     15 -> toolsVoice()
     16 -> downloadList()
-    17 -> {
-      bottom.visibility =
-        if (bottom.visibility == android.view.View.VISIBLE) android.view.View.GONE
-        else android.view.View.VISIBLE
-      if (bottom.visibility == android.view.View.GONE) toast("Press Back to show bar")
-    }
+    17 -> { isFull = true; fullScreenUi(true); toast("Press Back to show bars") }
     18 -> {
       val v = !runtime.settings.remoteDebuggingEnabled
       runtime.settings.remoteDebuggingEnabled = v
@@ -85,11 +80,7 @@ fun MainActivity.tools() = list("Tools", listOf(
         prefs.edit().putString("doh", it).apply(); doh(it)
       }
     }
-    20 -> {
-      bottom.visibility = android.view.View.GONE
-      window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-      toast("Game mode on — Back to show UI")
-    }
+    20 -> { isFull = true; fullScreenUi(true); toast("Game mode on. Back shows the bars") }
     21 -> if (tab.url.isNotEmpty()) newTab("view-source:" + tab.url)
     22 -> toggleGlassBlur()
     23 -> saved("marks")

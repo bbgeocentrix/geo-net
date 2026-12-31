@@ -174,7 +174,7 @@ fun MainActivity.extraToolsMenu() {
 fun MainActivity.hostsManager() {
   val hosts = HostBlock.list(this)
   val items = hosts.sorted().toMutableList()
-  items.add(0, "＋ Add host")
+  items.add(0, "Add host")
   items.add(1, "Toggle Ad-block: ${if (prefs.getBoolean("adblock", true)) "ON" else "OFF"}")
   items.add(2, "Reset to defaults")
   list("Blocked hosts (${hosts.size})", items) { idx ->
@@ -224,7 +224,7 @@ fun MainActivity.hostsManager() {
 fun MainActivity.scriptsInjectorMenu() {
   val scripts = ScriptStore.all(this)
   val items = scripts.map { it.first }.toMutableList()
-  items.add(0, "＋ New script")
+  items.add(0, "New script")
   items.add(1, "Inject all saved scripts")
   items.add(2, "Auto-inject on load: ${if (prefs.getBoolean("auto_script", false)) "ON" else "OFF"}")
   list("User scripts & Injector", items) { i ->
@@ -361,29 +361,7 @@ fun MainActivity.clearCurrentSiteData() {
 }
 
 /* ---------- Permissions ---------- */
-fun MainActivity.permissionManager() {
-  val perms = mutableListOf(
-    "Internet (always granted)",
-    "Notifications",
-    "Storage / Media (Downloads)",
-    "Camera (if used)",
-    "Microphone (voice search)",
-    "Location (if sites request)",
-    "Open app settings",
-    "Request notification permission"
-  )
-  list("Permission manager", perms) { i ->
-    when (i) {
-      1, 6 -> try {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName")))
-      } catch (_: Exception) { toast("Open Settings → Apps → GEO-NET") }
-      7 -> if (Build.VERSION.SDK_INT >= 33) {
-        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 99)
-      } else toast("Not required on this Android version")
-      else -> toast("Managed by system / site prompts")
-    }
-  }
-}
+fun MainActivity.permissionManager() = openSettings("sites")
 
 /* ---------- WebView / Session tools ---------- */
 fun MainActivity.webviewManageTools() {
@@ -486,7 +464,7 @@ fun MainActivity.customPlayerOptions() {
         startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(tab.url), "video/*"))
       } catch (_: Exception) { toast("No external player") }
       6 -> toast("Use PiP or keep screen on")
-      7 -> toast("Open player → use subtitle button")
+      7 -> toast("Open player, then use subtitle button")
     }
   }
 }
@@ -562,9 +540,9 @@ fun MainActivity.networkDiagnostic() {
           requestMethod = "HEAD"
         }
         val code = c.responseCode
-        results.add("$host → $code (${System.currentTimeMillis() - t0}ms)")
+        results.add("$host: $code (${System.currentTimeMillis() - t0}ms)")
       } catch (e: Exception) {
-        results.add("$host → FAIL (${e.message?.take(30)})")
+        results.add("$host: FAIL (${e.message?.take(30)})")
       }
     }
     ping("dns.google")

@@ -39,18 +39,19 @@ fun MainActivity.buildSearchPanel(): View {
   val buttons = LinearLayout(this)
   val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
   fun clip() = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-  fun add(label: String, f: () -> Unit) = buttons.addView(Button(this).apply {
-    text = label; textSize = 12f; isAllCaps = false; setOnClickListener { f() }
+  fun add(label: String, icon: Int, f: () -> Unit) = buttons.addView(Button(this).apply {
+    text = label; textSize = 12f; isAllCaps = false; setIcon(icon); setOnClickListener { f() }
   }, LinearLayout.LayoutParams(0, -2, 1f))
-  add("📋 Copy URL") { copy(tab.url) }
-  add("📥 Paste") { bar.setText(clip()); bar.setSelection(bar.length()) }
-  add("➡️ Paste & go") { go(clip()) }
+  add("Copy URL", R.drawable.ic_copy) { copy(tab.url) }
+  add("Paste", R.drawable.ic_download) { bar.setText(clip()); bar.setSelection(bar.length()) }
+  add("Paste & go", R.drawable.ic_forward) { go(clip()) }
   panel.addView(current); panel.addView(buttons); panel.addView(list)
 
   bar.setOnFocusChangeListener { _, on ->
     panel.visibility = if (on) View.VISIBLE else View.GONE
     list.removeAllViews()
-    current.text = "🔗 " + (tabs.getOrNull(cur)?.url ?: "")
+    current.text = tabs.getOrNull(cur)?.url ?: ""
+    current.setIcon(R.drawable.ic_public)
     bar.post { showAddress(); if (on) bar.selectAll() }
   }
   bar.addTextChangedListener(object : TextWatcher {
@@ -72,7 +73,7 @@ fun MainActivity.buildSearchPanel(): View {
           list.removeAllViews()
           found.forEach { word ->
             list.addView(TextView(this@buildSearchPanel).apply {
-              text = "🔍  $word"; setTextColor(-1); textSize = 15f; setPadding(32, 22, 32, 22)
+              text = word; setIcon(R.drawable.ic_search); setTextColor(-1); textSize = 15f; setPadding(32, 22, 32, 22)
               setOnClickListener { go(word) }
             })
           }
@@ -86,20 +87,9 @@ fun MainActivity.buildSearchPanel(): View {
 fun MainActivity.siteInfo() {
   val u = tab.url
   AlertDialog.Builder(this).setTitle(host(u) ?: "Site info")
-    .setMessage((if (tab.secure) "🔒 Secure connection" else "⚠️ Not verified as secure") + "\n\n${tab.title}\n$u")
+    .setIcon(if (tab.secure) R.drawable.ic_lock else R.drawable.ic_info)
+    .setMessage((if (tab.secure) "Secure connection" else "Not verified as secure") + "\n\n${tab.title}\n$u")
     .setPositiveButton("Copy URL") { _, _ -> copy(u) }
     .setNeutralButton("Clear site data") { _, _ -> clearCurrentSiteData() }
     .setNegativeButton("Close", null).show()
-}
-
-fun MainActivity.addMenu() {
-  val items = listOf<Pair<String, () -> Unit>>(
-    "⭐ Bookmark page" to { if (tab.url.isNotEmpty()) { add("marks", tab.url); toast("Saved") } },
-    "⬇️ Downloads" to { downloadList() },
-    "🔑 Autofill" to { autofillForCurrentPage(); Unit },
-    "📡 Sniffer" to { resourceSnifferMenu(); Unit },
-    "📶 Network log" to { networkLogMenu(); Unit },
-    "🛠️ Tools" to { toolsDropdown(); Unit },
-    "➕ Extra Plus" to { plusMenu(); Unit })
-  dropdown(items.map { it.first }, lpX, lpY) { items[it].second() }
 }

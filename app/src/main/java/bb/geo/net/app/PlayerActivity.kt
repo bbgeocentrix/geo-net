@@ -86,7 +86,7 @@ class PlayerActivity : Activity() {
     })
     var muted = false
     topBar.addView(tbtn("Mute") { muted = !muted; val v = if (muted) 0f else 1f; player?.setVolume(v, v) })
-    val rotate = tbtn("Rotation ▾") {}
+    val rotate = tbtn("Rotation") {}
     rotate.setOnClickListener {
       val modes = listOf("Auto" to -1, "Sensor" to 10, "Portrait" to 7, "Landscape" to 6)
       android.widget.PopupMenu(this, rotate).apply {
@@ -95,7 +95,7 @@ class PlayerActivity : Activity() {
       }.showIcons(this)
     }
     topBar.addView(rotate)
-    val extra = tbtn("More ▾") {}
+    val extra = tbtn("More") {}
     extra.setOnClickListener {
       android.widget.PopupMenu(this, extra).apply {
         listOf("Restart video", "Zoom on/off", "Sleep in 15 min", "Sleep in 30 min", "Sleep in 60 min")

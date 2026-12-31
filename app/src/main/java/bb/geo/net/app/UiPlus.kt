@@ -65,7 +65,7 @@ private fun MainActivity.pagedMenu(title: String, names: List<String>, f: (Int) 
       grid.addView(item, GridLayout.LayoutParams().apply { width = cell; height = tall })
     }
     if (pages.size > 1) pages.indices.forEach { n ->
-      nav.addView(styledButton(if (n == p) "● ${n + 1}" else "${n + 1}") { draw(n) })
+      nav.addView(styledButton("${n + 1}") { draw(n) }.apply { if (n == p) setIcon(R.drawable.ic_check) })
     }
   }
   draw(0)

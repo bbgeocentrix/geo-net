@@ -32,13 +32,15 @@ fun MainActivity.confirmDownload(r: WebResponse) {
 }
 
 /** One-column scrollable menu. x/y are screen pixels. */
-fun MainActivity.dropdown(items: List<String>, x: Int, y: Int, f: (Int) -> Unit) {
+fun MainActivity.dropdown(
+  items: List<String>, x: Int, y: Int, icons: List<Int>? = null, maxPart: Float = 0.45f, f: (Int) -> Unit
+) {
   val dp = resources.displayMetrics.density
   val screen = resources.displayMetrics
   val w = (190 * dp).toInt()
   // Stay below the press point; scroll when space is short.
   val below = maxOf(screen.heightPixels - y, (180 * dp).toInt())
-  val h = minOf((items.size * 44 * dp).toInt(), (screen.heightPixels * 0.45f).toInt(), below)
+  val h = minOf((items.size * 44 * dp).toInt(), (screen.heightPixels * maxPart).toInt(), below)
   val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
   val pop = PopupWindow(ScrollView(this).apply { addView(box) }, w, h, true)
   pop.setBackgroundDrawable(glassDrawable(36f, Color.parseColor("#F2101820")))
@@ -48,7 +50,7 @@ fun MainActivity.dropdown(items: List<String>, x: Int, y: Int, f: (Int) -> Unit)
       text = label; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
       setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
       setOnClickListener { pop.dismiss(); f(i) }
-      withIcon(label)
+      if (icons == null) withIcon(label) else setIcon(icons[i])
     }, LinearLayout.LayoutParams(-1, (44 * dp).toInt()))
   }
   pop.showAtLocation(view, Gravity.NO_GRAVITY,
@@ -58,8 +60,7 @@ fun MainActivity.dropdown(items: List<String>, x: Int, y: Int, f: (Int) -> Unit)
 private fun MainActivity.actions(x: Int, y: Int, a: List<Pair<String, () -> Unit>>) =
   dropdown(a.map { it.first }, x, y) { a[it].second() }
 
-// Three menus, no option appears in two of them.
-fun MainActivity.pageMenu() = actions(resources.displayMetrics.widthPixels, bar.bottom + 80, listOf(
+fun MainActivity.pageActions(): List<Pair<String, () -> Unit>> = listOf(
   "Play page video" to { playPageVideo() },
   "Share page" to { share(tab.url); Unit },
   "Find in page" to { ask("Find text") { if (it.isNotEmpty()) tab.s.finder.find(it, 0) } },
@@ -67,30 +68,52 @@ fun MainActivity.pageMenu() = actions(resources.displayMetrics.widthPixels, bar.
   "Desktop / Mobile" to { val c = tab.s.settings; c.userAgentMode = if (c.userAgentMode == 0) 1 else 0; tab.s.reload() },
   "QR scan" to { toolsQr() },
   "Clear this site" to { clearCurrentSiteData() }
-))
+)
 
-fun MainActivity.toolsDropdown() = actions(resources.displayMetrics.widthPixels, bar.bottom + 200, listOf(
+fun MainActivity.toolActions(): List<Pair<String, () -> Unit>> = listOf(
   "Resource sniffer" to { resourceSnifferMenu() },
   "Network log" to { networkLogMenu() },
   "Script store" to { scriptStore() },
   "More tools" to { moreToolsMenu() },
   "Page extras" to { more() },
-  "Extra Plus" to { plusMenu() }
-))
+  "Extra Plus" to { plusMenu(); Unit }
+)
 
-fun MainActivity.browserMenu() = actions(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels, listOf(
-  "New tab" to { newTab() },
-  "Private tab" to { newTab(private = true) },
-  "Tab groups" to { tabGroups() },
-  "Extensions" to { extensionManager() },
-  "Firefox add-ons" to { addonStore() },
-  "Settings" to { openSettings() },
-  "Restart + clear cache" to { runtime.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL_CACHES).accept { recreate() }; Unit },
-  "Exit app" to { saveTabs(); finishAffinity() },
-  "Copy title + link" to { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("link", tab.title + "\n" + tab.url)) },
-  "Open in other app" to { runCatching { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(tab.url)), "Open with")) }; Unit },
-  "Close all tabs" to { closeAllTabs() }
-))
+fun MainActivity.pageMenu() = actions(resources.displayMetrics.widthPixels, bar.bottom + 80, pageActions())
+
+fun MainActivity.toolsDropdown() = actions(resources.displayMetrics.widthPixels, bar.bottom + 200, toolActions())
+
+/** The single top-right menu: everything from the old bottom bar and menus. */
+fun MainActivity.mainMenu(anchor: android.view.View) {
+  val all: List<Pair<String, () -> Unit>> = listOf<Pair<String, () -> Unit>>(
+    "Back" to { if (tab.back) tab.s.goBack() else toast("No back") },
+    "Forward" to { if (tab.fwd) tab.s.goForward() else toast("No forward") },
+    "Back history" to { historyNav(true); Unit },
+    "Forward history" to { historyNav(false); Unit },
+    "Home" to { showHomeDashboard() },
+    "New tab" to { newTab() },
+    "Private tab" to { newTab(private = true) },
+    "Tabs" to { tabsDialog() },
+    "Tab groups" to { tabGroups() },
+    "Add bookmark" to { if (tab.url.isNotEmpty()) { add("marks", tab.url); toast("Saved") } },
+    "Bookmarks" to { saved("marks") },
+    "History" to { saved("history") },
+    "Downloads" to { downloadList() },
+    "Autofill" to { autofillForCurrentPage(); Unit }
+  ) + pageActions() + toolActions() + listOf<Pair<String, () -> Unit>>(
+    "Extensions" to { extensionManager() },
+    "Firefox add-ons" to { addonStore() },
+    "Site permissions" to { openSettings("sites") },
+    "Settings" to { openSettings() },
+    "Copy title + link" to { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("link", tab.title + "\n" + tab.url)) },
+    "Open in other app" to { runCatching { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(tab.url)), "Open with")) }; Unit },
+    "Close all tabs" to { closeAllTabs() },
+    "Restart + clear cache" to { runtime.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL_CACHES).accept { recreate() }; Unit },
+    "Exit app" to { saveTabs(); finishAffinity() }
+  )
+  val at = IntArray(2); anchor.getLocationOnScreen(at)
+  dropdown(all.map { it.first }, resources.displayMetrics.widthPixels, at[1] + anchor.height, maxPart = 0.8f) { all[it].second() }
+}
 
 fun MainActivity.moreHostLists() {
   val l = listOf(
@@ -130,7 +153,7 @@ fun MainActivity.addonStore(query: String = "", page: Int = 1) {
       runOnUiThread {
         if (isFinishing) return@runOnUiThread
         val names = listOf("Search add-ons…") + found.map { "${it.first}\n${it.third} users · tap to install" } +
-          if (more) listOf("Next page ›") else emptyList()
+          if (more) listOf("Next page") else emptyList()
         list("Firefox add-ons · page $page", names) { i ->
           when {
             i == 0 -> ask("Search add-ons") { addonStore(it) }
@@ -185,6 +208,13 @@ fun menuIcon(label: String): Int? {
     l in setOf("auto", "sensor", "portrait", "landscape") -> R.drawable.ic_rotate
     l.matches(Regex("[0-9.]+x")) -> R.drawable.ic_speed
     "block" == l -> R.drawable.ic_close
+    l.startsWith("back") -> R.drawable.ic_back
+    l.startsWith("forward") -> R.drawable.ic_forward
+    l == "reload" -> R.drawable.ic_refresh
+    l == "tabs" -> R.drawable.ic_tabs
+    l.startsWith("add host") || l.startsWith("new script") -> R.drawable.ic_add
+    l.startsWith("autofill") -> R.drawable.ic_autofill
+    "permission" in l -> R.drawable.ic_shield
     "delete" in l -> R.drawable.ic_delete
     "remove" in l -> R.drawable.ic_delete
     "copy" in l -> R.drawable.ic_copy
@@ -243,7 +273,10 @@ fun menuIcon(label: String): Int? {
 }
 
 fun android.widget.TextView.withIcon(label: String = text.toString()) {
-  val id = menuIcon(label) ?: return
+  menuIcon(label)?.let { setIcon(it) }
+}
+
+fun android.widget.TextView.setIcon(id: Int) {
   val dp = resources.displayMetrics.density
   val icon = context.getDrawable(id)!!.mutate()
   icon.setTint(Color.parseColor("#2F8CFF"))

@@ -168,10 +168,10 @@ fun MainActivity.more() = listWithout("Page extras", setOf(1, 2, 6, 7, 8, 9, 11,
   "JavaScript on/off", "App lock on/off", "Secure keyboard",
   "Remote debugging", "Desktop site", "Anti-tracking on/off",
   "Block 3rd-party cookies", "Block popups on/off", "Go home",
-  "★ Extra Tools", "★ Download Manager", "★ Injector / Scripts",
-  "★ Security options", "★ UI customize", "★ Ad-block hosts",
-  "★ Permission manager", "★ WebView tools", "★ Custom player options",
-  "★ Menu customize", "★ User-Agent switcher", "★ Network diagnostic"
+  "Extra Tools", "Download Manager", "Injector / Scripts",
+  "Security options", "UI customize", "Ad-block hosts",
+  "Permission manager", "WebView tools", "Custom player options",
+  "Menu customize", "User-Agent switcher", "Network diagnostic"
 )) { i ->
   when (i) {
     0 -> ask("Homepage URL") { if (it.isNotEmpty()) prefs.edit().putString("home", it).apply() }
@@ -252,7 +252,6 @@ fun MainActivity.onSettingsClosed(action: String?) {
   doh(prefs.getString("doh", "") ?: "")
   runtime.settings.automaticFontSizeAdjustment = false
   runtime.settings.fontSizeFactor = prefs.getFloat("text_size", 1f)
-  bottom.visibility = if (prefs.getBoolean("hide_bottom", false)) android.view.View.GONE else android.view.View.VISIBLE
   val agent = prefs.getString("ua", "") ?: ""
   tab.s.settings.userAgentOverride = agent.ifEmpty { null }
   applyDataSaver()

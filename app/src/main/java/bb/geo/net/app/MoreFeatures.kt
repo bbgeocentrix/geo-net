@@ -292,24 +292,27 @@ fun MainActivity.showHomeDashboard() {
   val shortcuts = saved.split("\n").filter { it.contains("\t") }
   fun store(l: List<String>) = prefs.edit().putString("shortcuts", l.joinToString("\n")).apply()
   val grid = GridLayout(this).apply { columnCount = 4 }
-  fun tile(t: String) = styledButton(t) {}.apply { textSize = 11f; maxLines = 2 }
   fun place(v: android.view.View) = grid.addView(v, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
   shortcuts.forEach { line ->
     val name = line.substringBefore("\t"); val url = line.substringAfter("\t")
-    place(tile(name).apply {
+    place(siteTile(name, url).apply {
       setOnClickListener { open(url) }
-      setOnLongClickListener { menuFor(name, url) { store(shortcuts - line) }; true }
+      setOnLongClickListener {
+        list(name, listOf("Open", "New tab", "Edit title and address", "Change image", "Remove")) {
+          when (it) {
+            0 -> open(url)
+            1 -> { d.dismiss(); newTab(url) }
+            2 -> shortcutDialog(name, url) { n, u -> store(shortcuts.map { s -> if (s == line) "$n\t$u" else s }); redraw() }
+            3 -> { d.dismiss(); pickShortcutImage(url) }
+            4 -> { store(shortcuts - line); redraw() }
+          }
+        }
+        true
+      }
     })
   }
-  place(tile("+ Add").apply {
-    setOnClickListener {
-      ask("Shortcut address") { u ->
-        if (u.isNotEmpty()) {
-          val url = if (u.contains("://")) u else "https://$u"
-          store(shortcuts + "${Uri.parse(url).host ?: u}\t$url"); redraw()
-        }
-      }
-    }
+  place(siteTile("Add", null).apply {
+    setOnClickListener { shortcutDialog("", "") { n, u -> store(shortcuts + "$n\t$u"); redraw() } }
   })
   if (on("shortcuts")) col.addView(grid)
 
@@ -330,7 +333,7 @@ fun MainActivity.showHomeDashboard() {
   col.addView(styledButton("Rename home") {
     ask("Home title") { if (it.isNotEmpty()) { prefs.edit().putString("home_title", it).apply(); redraw() } }
   })
-  col.addView(styledButton("+ Add bookmark") {
+  col.addView(styledButton("Add bookmark") {
     ask("Bookmark address") { if (it.isNotEmpty()) { add("marks", if ("://" in it) it else "https://$it"); redraw() } }
   })
   if (on("marks")) links("Bookmarks", items("marks"), "marks")
