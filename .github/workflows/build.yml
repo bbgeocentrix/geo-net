@@ -10,7 +10,15 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.4.1' }
-      - run: gradle assembleDebug
+      - run: |
+          set -o pipefail
+          gradle assembleDebug --continue 2>&1 | tee build.log || {
+            grep '^e:' build.log | sed 's/^/::error::/'
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: build-log, path: build.log }
       - run: cp app/build/outputs/apk/debug/app-debug.apk GEO-NET-universal.apk
       - name: Check all four ABIs
         run: for a in armeabi-v7a arm64-v8a x86 x86_64; do unzip -l GEO-NET-universal.apk | grep -q "lib/$a/" || { echo "Missing $a"; exit 1; }; done
