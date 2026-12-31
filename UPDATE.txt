@@ -1,3 +1,7 @@
+GEO-NET v5.0 - build fix (v18)
+English: fixed duplicate scriptStore and flip functions and the customizeUi type error. Not yet built or tested.
+Sinhala: duplicate function errors සහ type error හැදුවා. තවම build/test කර නැත.
+
 GEO-NET v5.0 - v17
 English: split download options, media download list, extension popup/settings/new tab support and .xpi link install, more scripts, reorderable top bar, bottom bar and mini menu. Not yet built or tested.
 Sinhala: split download, media download, extension fix, scripts, menu reorder එකතු කළා. තවම build/test කර නැත.
