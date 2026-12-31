@@ -1,32 +1,9 @@
 GEO-NET v5.0
 English:
-- Long-press Back/Forward shows the history list
-- Fixed: links opened from other apps loaded in two tabs
-- Fixed: some search engines used a wrong address
-- Fixed: "Clear cache" also removed cookies
-- Fixed: app lock on first launch skipped the welcome page; Back now leaves full screen
-- Added menu: Restart + clear cache, Exit app
-- Workflow checks all 4 CPU types before release
+- Fixed: two functions had the same name (extraToolsMenu); "More tools" menu now uses moreToolsMenu
+- Android Gradle plugin 9.2.1, Gradle 9.4.1, compileSdk 37 (Android 10+ unchanged)
+- A failed build now saves a build-log file
 Sinhala:
-- Back/Forward දිගු වේලාවක් ඔබාගෙන සිටින විට history list පෙන්වයි
-- වෙනත් app වලින් එන link tab දෙකක open වීම හදා ඇත
-- Search engine address දෝෂය හදා ඇත
-- Cache clear කරන විට cookies මැකීම හදා ඇත
-- Menu: Restart, Exit එකතු කර ඇත
-Also added:
-- Download manager screen: progress, pause, resume, cancel (fixed broken resume)
-- Player: SRT subtitles, speed, rotate, working lock
-- Tab groups view, menu layouts, extension on/off/remove
-- Glass style on address bar, tabs and menu
-Extra Plus:
-- Menu > Extra Plus: page scripts, extra block hosts, JavaScript / HTTPS-only / web dark / debugging, text size
-- Download from link, pause and resume all; hide or restore menu items; vector icons in menu
-- Long-press > More actions (clean link, archive, image search); player Loop and Mute
-Downloads:
-- One in-app downloader (system DownloadManager removed), saved download list
-- 1/4/8 connection boost, pause/resume, open, share
-- A different vector icon for each main menu and Extra Plus item
-Background:
-- Downloads run in a foreground service with a notification
-- Extra Plus > Allow background run (battery settings)
-- Notification shows file name, %, size, speed and time left
+- එකම නමින් තිබූ function දෙකක් හදා ඇත (More tools menu)
+- Android Gradle plugin 9.2.1, Gradle 9.4.1, compileSdk 37
+- Build fail වුණොත් build-log file එකක් save වේ
