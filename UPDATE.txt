@@ -1,3 +1,15 @@
+GEO-NET v5.0 - v17
+English: split download options, media download list, extension popup/settings/new tab support and .xpi link install, more scripts, reorderable top bar, bottom bar and mini menu. Not yet built or tested.
+Sinhala: split download, media download, extension fix, scripts, menu reorder එකතු කළා. තවම build/test කර නැත.
+
+GEO-NET v5.0 - v16 extras
+English: script store, injector, player More menu, download connections and batch, security, permissions, page tools, UI customize, new long-press items. Not yet built or tested.
+Sinhala: script store, injector, player, download, security, permissions, page tools, UI customize, long-press items එකතු කළා. තවම build/test කර නැත.
+
+GEO-NET v5.0 - v15 bottom bar, tab tap fix
+English: bottom bar (long-press Back/Forward for history), tab tap and long-press menu, extension store, install error messages, common ad hosts, idle tabs throttled. Not yet built or tested.
+Sinhala: bottom bar, tab click/long click fix, extension store එකතු කළා. තවම build/test කර නැත.
+
 GEO-NET v5.0 - menu, popups, permissions, shortcuts
 NOTE: don't add emojis. Use .xml drawable icons only.
 English: emojis and symbol icons removed; one top-right dropdown menu (bottom bar removed); website select lists, alerts, logins and file pickers now show; site permission settings (Ask / Off / Allowed); home shortcuts with site image and title; bookmark and media/file detect button. Not yet built or tested.
