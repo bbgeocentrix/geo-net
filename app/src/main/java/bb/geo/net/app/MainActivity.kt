@@ -404,7 +404,8 @@ class MainActivity : Activity() {
         setOnClickListener { d.dismiss(); f(i) }
       }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
-    d.showIcons()
+    d.show()
+    d.iconButtons()
     d.window?.setLayout(-1, -1)
   }
   fun ask(title: String, f: (String) -> Unit) {

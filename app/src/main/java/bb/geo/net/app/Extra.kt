@@ -142,7 +142,7 @@ fun MainActivity.longPress(link: String?, src: String?, media: Boolean) {
       items.getOrNull(i) == "Security options…" -> securityOptions()
       else -> {
         // fallback for dynamic media indices
-        val label = items.getOrNull(i) ?: return@list
+        val label = items.getOrNull(i) ?: return@dropdown
         when (label) {
           "Play in custom player" -> startActivity(Intent(this, PlayerActivity::class.java).putExtra("url", src))
           "Download media (boosted)" -> startBoostedDownload(src!!)

@@ -39,7 +39,8 @@ fun MainActivity.glassDialog(title: String, view: View? = null, items: Array<Str
     d.window?.setBackgroundDrawable(glassDrawable(36f, PANEL_BG))
     d.window?.decorView?.setPadding(24, 16, 24, 16)
   }
-  d.showIcons()
+  d.show()
+  d.iconButtons()
   return d
 }
 
