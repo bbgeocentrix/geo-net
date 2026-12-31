@@ -1,3 +1,17 @@
+GEO-NET v5.0 - build fix (2026-12-31)
+English:
+- Kotlin Gradle plugin set to 2.4.20 (matches GeckoView 159); compileSdk 37.2
+- Moved autofill_service.xml to app/src/main/res/xml/
+- Fixed duplicate flip() (Plus.kt) and settings() recursive type (Extra.kt)
+- Fixed GeckoView calls that do not exist: script inject, back/forward, clear cache/cookies
+- Fixed clipboard constant, QR scan open, bottom bar buttons, glass blur check
+Sinhala:
+- Kotlin 2.4.20 සහ compileSdk 37.2 යෙදුවා
+- autofill_service.xml නිවැරදි folder එකට (res/xml/) ගෙන ගියා
+- flip() සහ settings() code errors හැදුවා
+- GeckoView හි නොමැති calls (script inject, back/forward, cache/cookies clear) හැදුවා
+- Clipboard, QR scan, bottom bar buttons, glass blur errors හැදුවා
+
 GEO-NET v5.0
 English:
 - Fixed: two functions had the same name (extraToolsMenu); "More tools" menu now uses moreToolsMenu
