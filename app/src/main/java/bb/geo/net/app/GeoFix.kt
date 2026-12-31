@@ -7,7 +7,17 @@ import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-const val BACK_GAP_MS = 200L
+/** Back with no history: close this tab, preferring the previous tab of the same group. */
+fun MainActivity.closeBackTab() {
+  val g = groupOf(tab)
+  val before = tabs.take(cur).asReversed()
+  val next = before.firstOrNull { g.isNotEmpty() && groupOf(it) == g }
+    ?: tabs.drop(cur + 1).firstOrNull { g.isNotEmpty() && groupOf(it) == g }
+    ?: before.firstOrNull() ?: tabs[cur + 1]
+  closeTab(cur)
+  show(tabs.indexOf(next))
+  saveTabs()
+}
 
 fun MainActivity.saveTabs() {
   if (tabs.isEmpty()) return

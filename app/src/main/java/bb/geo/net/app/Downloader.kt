@@ -19,6 +19,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   var size = -1L
   var done = 0L
   var mime = "application/octet-stream"
+  var referer = ""
   var uri: Uri? = null
   var started = System.currentTimeMillis()
   var finished = 0L
@@ -52,6 +53,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
     connectTimeout = 15000; readTimeout = 30000
     setRequestProperty("Accept-Encoding", "identity")
     setRequestProperty("User-Agent", "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0")
+    if (referer.startsWith("http")) setRequestProperty("Referer", referer)
     if (range != null) setRequestProperty("Range", "bytes=$range")
     if (responseCode >= 400) throw java.io.IOException("HTTP $responseCode")
   }
@@ -105,11 +107,14 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           }.forEach { it.join() }
         }
         if (state == "running") {
-          if (parts.any { it[0] < it[1] } || (size > 0 && done < size)) state = "failed" else publish(act)
+          if (parts.any { it[0] < it[1] } || (size > 0 && done < size)) viaEngine(act) else publish(act)
         }
       } catch (e: Throwable) {
+        val blocked = e.message == "HTTP 403" || e.message == "HTTP 401" || e.message == "HTTP 429"
+        if (blocked && state == "running" && runCatching { viaEngine(act) }.isSuccess) { } else {
         if (state == "running") state = "failed"
         act.runOnUiThread { act.toast("Download failed: ${e.message?.take(60)}") }
+        }
       }
       busy = false
       if (state == "cancelled") temp(act).delete()
@@ -120,6 +125,18 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
       Downloads.save(act)
       if (state == "running") act.runOnUiThread { start(act) }
     }
+  }
+
+  /** Single connection through the browser engine, which sends the site's cookies. */
+  private fun viaEngine(act: MainActivity) {
+    parts.clear(); done = 0; lastDone = 0; size = -1
+    val request = org.mozilla.geckoview.WebRequest.Builder(url)
+    if (referer.startsWith("http")) request.referrer(referer)
+    val r = org.mozilla.geckoview.GeckoWebExecutor(act.runtime).fetch(request.build()).poll(30000)!!
+    if (r.statusCode >= 400) throw java.io.IOException("HTTP ${r.statusCode}")
+    size = r.headers.entries.firstOrNull { it.key.equals("content-length", true) }?.value?.toLongOrNull() ?: -1L
+    RandomAccessFile(temp(act), "rw").use { f -> f.setLength(0); r.body!!.use { copy(it, f, null) } }
+    if (state == "running") { if (size > 0 && done < size) state = "failed" else publish(act) }
   }
 
   /** Used for responses the engine already opened (keeps cookies / login). */
@@ -191,6 +208,7 @@ object Downloads {
 
 fun MainActivity.managed(url: String, suggested: String? = null) {
   val j = Job(url, suggested ?: android.webkit.URLUtil.guessFileName(url, null, null))
+  if (tabs.isNotEmpty()) j.referer = tab.url
   jobs.add(0, j); Downloads.save(this); j.start(this)
   toast("Downloading ${j.name}")
 }

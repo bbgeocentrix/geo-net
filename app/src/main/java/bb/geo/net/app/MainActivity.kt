@@ -586,7 +586,6 @@ class MainActivity : Activity() {
     if (tabs.isNotEmpty()) i.dataString?.let { newTab(it) }
   }
 
-  private var lastBack = 0L
   override fun onPause() { saveTabs(); super.onPause() }
 
   @Deprecated("Deprecated in Java")
@@ -595,11 +594,8 @@ class MainActivity : Activity() {
     when {
       tabs.isNotEmpty() && bottom.visibility == View.GONE -> { tab.s.exitFullScreen(); bottom.visibility = View.VISIBLE; window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
       tabs.isNotEmpty() && tab.back -> tab.s.goBack()
-      else -> {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastBack <= BACK_GAP_MS) exitDialog() else toast("Press back twice quickly to exit")
-        lastBack = now
-      }
+      tabs.size > 1 -> closeBackTab()
+      else -> exitDialog()
     }
   }
 }
