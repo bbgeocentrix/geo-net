@@ -27,3 +27,11 @@ dependencies {
   implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
   implementation("org.mozilla.geckoview:geckoview:159.0.20261022150525")
 }
+
+dependencies {
+  val media3 = "1.10.0"
+  implementation("androidx.media3:media3-exoplayer:$media3")
+  implementation("androidx.media3:media3-exoplayer-hls:$media3")
+  implementation("androidx.media3:media3-exoplayer-dash:$media3")
+  implementation("androidx.media3:media3-ui:$media3")
+}
