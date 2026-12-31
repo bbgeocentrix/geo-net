@@ -10,9 +10,22 @@ android {
     applicationId = "bb.geo.net.app"
     minSdk = 29
     targetSdk = 35
-    versionCode = 50
+    versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 0)
     versionName = "5.0"
     ndk { abiFilters += "arm64-v8a" }
+  }
+  signingConfigs {
+    create("geonet") {
+      storeFile = file("geonet.p12")
+      storeType = "PKCS12"
+      storePassword = System.getenv("KEYSTORE_PASSWORD")
+      keyAlias = "geonet"
+      keyPassword = System.getenv("KEYSTORE_PASSWORD")
+    }
+  }
+  buildTypes {
+    getByName("debug") { signingConfig = signingConfigs.getByName("geonet") }
+    getByName("release") { signingConfig = signingConfigs.getByName("geonet") }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
