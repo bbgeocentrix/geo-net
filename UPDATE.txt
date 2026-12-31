@@ -1,3 +1,8 @@
+GEO-NET v5.0 - menu, popups, permissions, shortcuts
+NOTE: don't add emojis. Use .xml drawable icons only.
+English: emojis and symbol icons removed; one top-right dropdown menu (bottom bar removed); website select lists, alerts, logins and file pickers now show; site permission settings (Ask / Off / Allowed); home shortcuts with site image and title; bookmark and media/file detect button. Not yet built or tested.
+Sinhala: emojis ඉවත් කළා; උඩ දකුණේ menu එකක් පමණයි; website popups පෙන්වයි; site permission settings; shortcuts වල image සහ title; bookmark/download button. තවම build/test කර නැත.
+
 GEO-NET v5.0 - v14 download crash fix
 English: new-window download links no longer open the session twice; safer download service; crash log shown on next start. Not yet built.
 Sinhala: download button crash එක හැදුවා; crash log එක ඊළඟ start එකේ පෙන්වයි. තවම build කර නැත.
