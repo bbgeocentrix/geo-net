@@ -1,1 +1,21 @@
-
+<resources>
+  <style name="GeoTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:colorAccent">#2F8CFF</item>
+    <item name="android:windowBackground">@android:color/black</item>
+    <item name="android:colorPrimary">#101820</item>
+    <item name="android:colorControlActivated">#2F8CFF</item>
+    <item name="android:statusBarColor">#080808</item>
+    <item name="android:navigationBarColor">#080808</item>
+    <item name="android:buttonStyle">@style/GeoButton</item>
+    <item name="android:alertDialogTheme">@style/GeoDialog</item>
+  </style>
+  <style name="GeoDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorAccent">#2F8CFF</item>
+    <item name="android:windowBackground">@drawable/geo_dialog</item>
+  </style>
+  <style name="GeoButton" parent="@android:style/Widget.Material.Button">
+    <item name="android:background">@drawable/geo_button</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textColor">#FFFFFF</item>
+  </style>
+</resources>
