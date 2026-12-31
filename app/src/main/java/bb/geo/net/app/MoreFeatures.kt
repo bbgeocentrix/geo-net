@@ -251,81 +251,80 @@ fun MainActivity.incognitoMenu() {
 }
 
 fun MainActivity.showHomeDashboard() {
-  val box = ScrollView(this)
-  val col = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    setPadding(28, 36, 28, 36)
-    setBackgroundColor(Color.parseColor("#080808"))
+  val d = android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar)
+  val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 36, 28, 60) }
+  val w = (resources.displayMetrics.widthPixels - 56) / 4
+  fun open(u: String) { d.dismiss(); go(u) }
+  fun redraw() { d.dismiss(); showHomeDashboard() }
+  fun label(t: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
+    text = t; textSize = size; setTextColor(color); setPadding(8, 24, 8, 16)
   }
-  fun title(t: String) = TextView(this).apply {
-    text = t; textSize = 20f; setTextColor(NEON); setTypeface(null, Typeface.BOLD)
-    setPadding(0, 20, 0, 12)
-  }
-  fun chip(label: String, url: String) = Button(this).apply {
-    text = label
-    setTextColor(Color.WHITE)
-    background = glassDrawable(22f, Color.parseColor("#332F8CFF"), NEON)
-    setOnClickListener { go(url) }
-    setOnLongClickListener {
-      list(label, listOf("Open", "New tab", "Remove shortcut")) { a ->
-        when (a) {
-          0 -> go(url)
-          1 -> newTab(url)
-          2 -> {
-            val marks = items("marks").filter { it != url }
-            prefs.edit().putString("marks", marks.joinToString("\n")).apply()
-            toast("Removed")
-          }
-        }
-      }
-      true
+  fun menuFor(name: String, url: String, remove: () -> Unit) = list(name, listOf("Open", "New tab", "Remove")) {
+    when (it) {
+      0 -> open(url)
+      1 -> { d.dismiss(); newTab(url) }
+      2 -> { remove(); redraw() }
     }
   }
-  col.addView(title("GEO-NET Home"))
-  col.addView(TextView(this).apply {
-    text = "Shortcuts · Bookmarks · Quick search"
-    setTextColor(Color.GRAY); textSize = 13f
-  })
-
+  col.addView(label("GEO-NET Home", 24f, NEON))
   val search = EditText(this).apply {
-    hint = "Search or URL"; setSingleLine()
+    hint = "Search or URL"; setSingleLine(); background = glassDrawable(48f); setPadding(32, 24, 32, 24)
     setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-    setBackgroundColor(Color.parseColor("#222830"))
+    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+    setOnEditorActionListener { v, _, _ -> open(v.text.toString()); true }
   }
   col.addView(search)
-  col.addView(styledButton("Go") { go(search.text.toString()) })
 
-  col.addView(title("Quick sites"))
-  listOf(
-    "Google" to "https://www.google.com",
-    "YouTube" to "https://www.youtube.com",
-    "DuckDuckGo" to "https://duckduckgo.com",
-    "Wikipedia" to "https://wikipedia.org",
-    "GitHub" to "https://github.com",
-    "X / Twitter" to "https://x.com"
-  ).forEach { (n, u) -> col.addView(chip(n, u)) }
-
-  col.addView(title("Your bookmarks"))
-  val marks = items("marks")
-  if (marks.isEmpty()) {
-    col.addView(TextView(this).apply {
-      text = "No bookmarks yet"; setTextColor(Color.GRAY)
+  col.addView(label("Shortcuts", 18f, NEON))
+  val saved = prefs.getString("shortcuts", null) ?: listOf(
+    "Google\thttps://www.google.com", "YouTube\thttps://www.youtube.com",
+    "DuckDuckGo\thttps://duckduckgo.com", "Wikipedia\thttps://wikipedia.org",
+    "GitHub\thttps://github.com", "X\thttps://x.com").joinToString("\n")
+  val shortcuts = saved.split("\n").filter { it.contains("\t") }
+  fun store(l: List<String>) = prefs.edit().putString("shortcuts", l.joinToString("\n")).apply()
+  val grid = GridLayout(this).apply { columnCount = 4 }
+  fun tile(t: String) = styledButton(t) {}.apply { textSize = 11f; maxLines = 2 }
+  fun place(v: android.view.View) = grid.addView(v, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
+  shortcuts.forEach { line ->
+    val name = line.substringBefore("\t"); val url = line.substringAfter("\t")
+    place(tile(name).apply {
+      setOnClickListener { open(url) }
+      setOnLongClickListener { menuFor(name, url) { store(shortcuts - line) }; true }
     })
-  } else {
-    marks.take(30).forEach { u ->
-      val label = try { Uri.parse(u).host ?: u } catch (_: Exception) { u }
-      col.addView(chip(label.take(40), u))
+  }
+  place(tile("+ Add").apply {
+    setOnClickListener {
+      ask("Shortcut address") { u ->
+        if (u.isNotEmpty()) {
+          val url = if (u.contains("://")) u else "https://$u"
+          store(shortcuts + "${Uri.parse(url).host ?: u}\t$url"); redraw()
+        }
+      }
+    }
+  })
+  col.addView(grid)
+
+  fun links(title: String, urls: List<String>, key: String) {
+    col.addView(label(title, 18f, NEON))
+    if (urls.isEmpty()) col.addView(label("Nothing here yet", 13f, Color.GRAY))
+    urls.forEach { u ->
+      val host = Uri.parse(u).host ?: u
+      col.addView(label("$host\n${u.take(60)}", 14f).apply {
+        setOnClickListener { open(u) }
+        setOnLongClickListener {
+          menuFor(host, u) { prefs.edit().putString(key, (items(key) - u).joinToString("\n")).apply() }
+          true
+        }
+      })
     }
   }
+  links("Bookmarks", items("marks"), "marks")
+  links("Recent", items("history").take(12), "history")
 
-  col.addView(title("Recent"))
-  items("history").take(12).forEach { u ->
-    val label = try { Uri.parse(u).host ?: u } catch (_: Exception) { u }
-    col.addView(chip(label.take(40), u))
-  }
-
-  box.addView(col)
-  AlertDialog.Builder(this).setView(box).setNegativeButton("Close", null).show()
+  d.setContentView(ScrollView(this).apply {
+    setBackgroundColor(Color.parseColor("#080808")); addView(col)
+  })
+  d.show()
 }
 
 fun MainActivity.showErrorPage(message: String, url: String) {

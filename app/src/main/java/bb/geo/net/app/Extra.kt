@@ -237,55 +237,33 @@ fun MainActivity.more() = list("More", listOf(
   }
 }
 
-fun MainActivity.settings() {
-  list("Settings", listOf(
-  "JavaScript", "Dark mode (UI+web)", "3rd-party cookies block", "GPC protection",
-  "HTTPS-only mode", "Anti-tracking", "Block popups", "App lock", "Secure keyboard",
-  "DNT note (via GPC)", "Save data / lite note", "Orientation default",
-  "Incognito: save history off", "Clear on exit note", "Default browser role",
-  "Custom user agent", "Homepage",
-  "Ask to save passwords", "Lock password manager", "Auto-inject scripts",
-  "Hosts block on/off", "Autofill hints", "Glass blur API31+", "Version info"
-)) { i ->
-  when (i) {
-    0 -> flip("js", true)
-    1 -> flip("dark", true)
-    2 -> flip("no3p", true)
-    3 -> flip("gpc", false)
-    4 -> flip("https", false)
-    5 -> flip("antitrack", true)
-    6 -> flip("blockpop", false)
-    7 -> flip("lock", false)
-    8 -> flip("secure", false)
-    9 -> toast("Use GPC toggle for similar privacy signal")
-    10 -> toast("Data saver: use lite search engine + block images")
-    11 -> toast("Orientation: system default (sensor)")
-    12 -> flip("incog_hist", false)
-    13 -> toast("Enable clear-on-exit from Clear data menu")
-    14 -> try {
-      val rm = getSystemService(RoleManager::class.java)
-      if (rm.isRoleAvailable(RoleManager.ROLE_BROWSER) && !rm.isRoleHeld(RoleManager.ROLE_BROWSER))
-        startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_BROWSER), 5)
-      else toast("Already default or unavailable")
-    } catch (_: Exception) { toast("Open system settings") }
-    15 -> ask("Custom UA (empty = default)") {
-      prefs.edit().putString("ua", it).apply()
-      if (it.isNotEmpty()) tab.s.settings.userAgentOverride = it
-      else tab.s.settings.userAgentOverride = null
-      tab.s.reload()
-    }
-    16 -> ask("Homepage URL") { if (it.isNotEmpty()) prefs.edit().putString("home", it).apply() }
-    17 -> flip("ask_save_pwd", true)
-    18 -> flip("pwd_lock", true)
-    19 -> flip("auto_script", false)
-    20 -> {
-      HostsEngine.enabled = !HostsEngine.enabled
-      prefs.edit().putBoolean("hosts_on", HostsEngine.enabled).apply()
-      toast(HostsEngine.stats())
-    }
-    21 -> flip("autofill_hint", true)
-    22 -> toggleGlassBlur()
-    23 -> toast("GEO-NET v5.0\nbb.geo.net.app\nGEOCENTRIX-LK · BIG BOSS")
-  }
+fun MainActivity.openSettings(page: String? = null) {
+  startActivityForResult(Intent(this, SettingsActivity::class.java).putExtra("page", page), 9)
 }
+
+fun MainActivity.settings() = openSettings()
+
+fun MainActivity.onSettingsClosed(action: String?) {
+  if (action == "reset") { recreate(); return }
+  HostsEngine.enabled = prefs.getBoolean("hosts_on", true)
+  apply()
+  applyPlus()
+  applyChromeGlass()
+  doh(prefs.getString("doh", "") ?: "")
+  runtime.settings.automaticFontSizeAdjustment = false
+  runtime.settings.fontSizeFactor = prefs.getFloat("text_size", 1f)
+  bottom.visibility = if (prefs.getBoolean("hide_bottom", false)) android.view.View.GONE else android.view.View.VISIBLE
+  val agent = prefs.getString("ua", "") ?: ""
+  tab.s.settings.userAgentOverride = agent.ifEmpty { null }
+  applyDataSaver()
+  enforceTabLimit()
+  tab.s.reload()
+  when (action) {
+    "passwords" -> passwordMenu()
+    "scripts" -> scriptsMenu()
+    "hosts" -> hostsMenu()
+    "bgfix" -> install("https://addons.mozilla.org/firefox/downloads/latest/video-background-play-fix/latest.xpi")
+    "fullscreen" -> window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+    "exit_fullscreen" -> window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+  }
 }

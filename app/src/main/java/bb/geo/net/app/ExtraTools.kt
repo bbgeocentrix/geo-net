@@ -314,37 +314,7 @@ fun MainActivity.downloadBoostSettings() = list("Connections per file", listOf("
 }
 fun MainActivity.startBoostedDownload(url: String, suggestedName: String? = null) = managed(url, suggestedName)
 
-fun MainActivity.securityOptions() {
-  list("Security options", listOf(
-    "App lock: ${if (prefs.getBoolean("lock", false)) "ON" else "OFF"}",
-    "Secure flag (no screenshots): ${if (prefs.getBoolean("secure", false)) "ON" else "OFF"}",
-    "HTTPS only: ${if (prefs.getBoolean("https", false)) "ON" else "OFF"}",
-    "Global Privacy Control: ${if (prefs.getBoolean("gpc", false)) "ON" else "OFF"}",
-    "Anti-tracking: ${if (prefs.getBoolean("antitrack", true)) "ON" else "OFF"}",
-    "Block 3rd-party cookies: ${if (prefs.getBoolean("no3p", true)) "ON" else "OFF"}",
-    "Clear all browsing data",
-    "Clear cookies only",
-    "Clear cache only",
-    "Incognito by default: ${if (prefs.getBoolean("incognito_default", false)) "ON" else "OFF"}",
-    "Block popups: ${if (prefs.getBoolean("nopopup", true)) "ON" else "OFF"}",
-    "JavaScript: ${if (prefs.getBoolean("js", true)) "ON" else "OFF"}"
-  )) { i ->
-    when (i) {
-      0 -> flip("lock", false)
-      1 -> flip("secure", false)
-      2 -> flip("https", false)
-      3 -> flip("gpc", false)
-      4 -> flip("antitrack", true)
-      5 -> flip("no3p", true)
-      6 -> clearAllData()
-      7 -> clearCookies()
-      8 -> clearCacheOnly()
-      9 -> flip("incognito_default", false)
-      10 -> flip("nopopup", true)
-      11 -> flip("js", true)
-    }
-  }
-}
+fun MainActivity.securityOptions() = openSettings("privacy")
 
 fun MainActivity.clearAllData() {
   AlertDialog.Builder(this)
@@ -455,41 +425,7 @@ fun MainActivity.webviewManageTools() {
 }
 
 /* ---------- UI customize ---------- */
-fun MainActivity.uiCustomize() {
-  list("UI customize", listOf(
-    "Neon accent color (current #2F8CFF)",
-    "Force dark chrome",
-    "Force light chrome",
-    "Hide tab strip: ${if (prefs.getBoolean("hide_tabs", false)) "ON" else "OFF"}",
-    "Hide bottom bar: ${if (prefs.getBoolean("hide_bottom", false)) "ON" else "OFF"}",
-    "Compact mode: ${if (prefs.getBoolean("compact", false)) "ON" else "OFF"}",
-    "Show progress bar always: ${if (prefs.getBoolean("always_prog", false)) "ON" else "OFF"}",
-    "Fullscreen (immersive)",
-    "Exit fullscreen",
-    "Toolbar icon size note",
-    "Restart UI (recreate)"
-  )) { i ->
-    when (i) {
-      0 -> toast("Edit source neon color or future theme picker")
-      1 -> { prefs.edit().putBoolean("dark", true).apply(); apply(); toast("Dark") }
-      2 -> { prefs.edit().putBoolean("dark", false).apply(); apply(); toast("Light") }
-      3 -> flip("hide_tabs", false)
-      4 -> flip("hide_bottom", false)
-      5 -> flip("compact", false)
-      6 -> flip("always_prog", false)
-      7 -> {
-        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        toast("Fullscreen")
-      }
-      8 -> {
-        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        toast("Normal")
-      }
-      9 -> toast("Vector icons – scale via system display size")
-      10 -> recreate()
-    }
-  }
-}
+fun MainActivity.uiCustomize() = openSettings("look")
 
 /* ---------- Menu customize ---------- */
 fun MainActivity.menuCustomize() {

@@ -13,6 +13,7 @@ import org.mozilla.geckoview.*
 
 class Tab(val s: GeckoSession, val private: Boolean) {
   var url = ""; var title = ""; var back = false; var fwd = false; var group = ""
+  var state: GeckoSession.SessionState? = null
   var hist: GeckoSession.HistoryDelegate.HistoryList? = null
 }
 
@@ -32,9 +33,23 @@ class MainActivity : Activity() {
   val neon = Color.parseColor("#2F8CFF")
   val bg = Color.parseColor("#080808")
   val groups = mutableMapOf<Tab, String>()
+  private var restoreUrl: String? = null
+
+  override fun onStart() {
+    super.onStart()
+    if (tabs.isEmpty()) return
+    if (!tab.s.isOpen) revive(tab) else { view.releaseSession(); view.setSession(tab.s) }
+    tab.s.setActive(true)
+  }
+
+  override fun onSaveInstanceState(out: Bundle) {
+    super.onSaveInstanceState(out)
+    if (tabs.isNotEmpty() && !tab.private) out.putString("url", tab.url)
+  }
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
+    restoreUrl = b?.getString("url")
     val first = prefs.getBoolean("first", true)
     setContentView(TextView(this).apply {
       text = "GEO-NET\nGEOCENTRIX-LK · BIG BOSS\nv5.0"
@@ -88,6 +103,7 @@ class MainActivity : Activity() {
 
   override fun onActivityResult(q: Int, res: Int, d: Intent?) {
     super.onActivityResult(q, res, d)
+    if (q == 9 && tabs.isNotEmpty()) onSettingsClosed(d?.getStringExtra("open"))
     if (q == 4) d?.getStringArrayListExtra("android.speech.extra.RESULTS")?.firstOrNull()?.let { go(it) }
     if (q == 3) { if (res != RESULT_OK) finish() else if (prefs.getBoolean("first", true)) welcome() else start() }
     if (q == 5) toast(if (res == RESULT_OK) "Default browser set" else "Skipped")
@@ -105,6 +121,7 @@ class MainActivity : Activity() {
     loadHosts()
     Notify.ensureChannels(this)
     applyChromeGlass()
+    allowExtensionInstalls()
 
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); fitsSystemWindows = true
@@ -181,7 +198,7 @@ class MainActivity : Activity() {
     setContentView(root)
     Downloads.load(this)
     applyPlus()
-    if (tabs.isEmpty()) newTab(intent?.dataString) else show(cur)
+    if (tabs.isEmpty()) newTab(intent?.dataString ?: restoreUrl) else show(cur)
   }
 
   fun historyNav(back: Boolean): Boolean {
@@ -222,7 +239,7 @@ class MainActivity : Activity() {
           try { if (prefs.getBoolean("block_images", false)) injectHideImagesScript() } catch (_: Exception) {}
         }
       }
-      override fun onSessionStateChange(session: GeckoSession, state: GeckoSession.SessionState) {}
+      override fun onSessionStateChange(session: GeckoSession, state: GeckoSession.SessionState) { t.state = state }
       override fun onSecurityChange(session: GeckoSession, securityInfo: GeckoSession.ProgressDelegate.SecurityInformation) {}
     }
     s.navigationDelegate = object : GeckoSession.NavigationDelegate {
@@ -262,7 +279,10 @@ class MainActivity : Activity() {
         t.hist = historyList
       }
     }
+    watchMedia(s)
     s.contentDelegate = object : GeckoSession.ContentDelegate {
+      override fun onCrash(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
+      override fun onKill(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
       override fun onTitleChange(session: GeckoSession, title: String?) {
         t.title = title ?: ""; refreshTabStrip()
       }
@@ -299,6 +319,7 @@ class MainActivity : Activity() {
   fun show(i: Int) {
     if (i !in tabs.indices) return
     cur = i
+    revive(tab)
     view.releaseSession()
     view.setSession(tab.s)
     bar.setText(tab.url)
@@ -356,19 +377,12 @@ class MainActivity : Activity() {
     })
   }
 
-  fun engines() = list(
-    "Search engine",
-    listOf("Google", "DuckDuckGo", "Bing", "Yahoo", "Startpage", "Brave")
-  ) { i ->
-    val e = listOf(
-      "google.com/search?q=", "duckduckgo.com/?q=", "bing.com/search?q=",
-      "search.yahoo.com/search?p=", "startpage.com/sp/search?query=", "search.brave.com/search?q="
-    )[i]
-    prefs.edit().putString("engine", e).apply(); toast("Engine set")
-  }
+  fun engines() = openSettings("search")
 
   fun list(title: String, items: List<String>, f: (Int) -> Unit) {
-    AlertDialog.Builder(this).setTitle(title).setItems(items.toTypedArray()) { _, i -> f(i) }.show()
+    AlertDialog.Builder(this, android.R.style.Theme_Material_NoActionBar).setTitle(title)
+      .setItems(items.toTypedArray()) { _, i -> f(i) }.setNegativeButton("Back", null).show()
+      .window?.setLayout(-1, -1)
   }
   fun ask(title: String, f: (String) -> Unit) {
     val e = EditText(this).apply {
@@ -458,39 +472,9 @@ class MainActivity : Activity() {
     }
   }
 
-  fun dnsMenu() = list("DNS", listOf(
-    "System (default)", "Cloudflare", "Google", "AdGuard", "Quad9",
-    "Custom primary DoH", "Custom secondary (saved only)", "Show current"
-  )) { n ->
-    when (n) {
-      0 -> { prefs.edit().putString("doh", "").apply(); doh(""); toast("System DNS") }
-      1 -> { prefs.edit().putString("doh", "https://cloudflare-dns.com/dns-query").apply(); doh("https://cloudflare-dns.com/dns-query") }
-      2 -> { prefs.edit().putString("doh", "https://dns.google/dns-query").apply(); doh("https://dns.google/dns-query") }
-      3 -> { prefs.edit().putString("doh", "https://dns.adguard-dns.com/dns-query").apply(); doh("https://dns.adguard-dns.com/dns-query") }
-      4 -> { prefs.edit().putString("doh", "https://dns.quad9.net/dns-query").apply(); doh("https://dns.quad9.net/dns-query") }
-      5 -> ask("Primary DoH URL") {
-        if (it.startsWith("https://")) { prefs.edit().putString("doh", it).apply(); doh(it) }
-      }
-      6 -> ask("Secondary DNS note") { prefs.edit().putString("doh2", it).apply(); toast("Secondary saved") }
-      7 -> toast("Primary: ${prefs.getString("doh", "system")}\nSecondary: ${prefs.getString("doh2", "-")}")
-    }
-  }
+  fun dnsMenu() = openSettings("search")
 
-  fun clearMenu() = list("Clear data", listOf(
-    "History", "Bookmarks", "Cookies and site data", "Cache", "All (full reset)", "Recent searches"
-  )) { i ->
-    when (i) {
-      0 -> { prefs.edit().remove("history").apply(); toast("History cleared") }
-      1 -> { prefs.edit().remove("marks").apply(); toast("Bookmarks cleared") }
-      2 -> { runtime.storageController.clearData(StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES); toast("Cookies cleared") }
-      3 -> { runtime.storageController.clearData(StorageController.ClearFlags.ALL_CACHES); toast("Cache cleared") }
-      4 -> {
-        runtime.storageController.clearData(StorageController.ClearFlags.ALL)
-        prefs.edit().clear().apply(); toast("Full clear"); recreate()
-      }
-      5 -> { prefs.edit().remove("searches").apply(); toast("Searches cleared") }
-    }
-  }
+  fun clearMenu() = openSettings("clear")
 
   fun download(r: WebResponse) {
     val name = android.webkit.URLUtil.guessFileName(r.uri, r.headers["content-disposition"], r.headers["content-type"])

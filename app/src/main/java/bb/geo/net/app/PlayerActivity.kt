@@ -12,6 +12,7 @@ class PlayerActivity : Activity() {
   lateinit var video: VideoView
   lateinit var sub: TextView
   var pos = 0
+  var source = ""
   var player: android.media.MediaPlayer? = null
   var cues = listOf<Triple<Int, Int, String>>()
   lateinit var caption: TextView
@@ -113,6 +114,7 @@ class PlayerActivity : Activity() {
     video.setOnTouchListener { _, e -> g.onTouchEvent(e) }
 
     val url = intent.getStringExtra("url") ?: return finish()
+    source = url
     video.setVideoURI(Uri.parse(url))
     video.setOnPreparedListener { player = it; video.seekTo(pos); video.start() }
     video.setOnErrorListener { _, _, _ -> toast("Playback error"); true }
@@ -143,9 +145,22 @@ class PlayerActivity : Activity() {
     }
   }
 
+  override fun onStart() {
+    super.onStart()
+    val audio = Media.audio ?: return
+    try { pos = audio.currentPosition; video.seekTo(pos); if (Media.playing) video.start() } catch (_: Exception) {}
+    Media.release()
+    Media.end(applicationContext)
+  }
+
   override fun onStop() {
     super.onStop()
-    if (::video.isInitialized) video.pause()
+    if (!::video.isInitialized) return
+    val on = video.isPlaying
+    pos = video.currentPosition
+    video.pause()
+    val background = getSharedPreferences("geo", 0).getBoolean("bg_play", true)
+    if (on && !isFinishing && background && source.isNotEmpty()) Media.startAudio(applicationContext, source, pos)
   }
 
   override fun onDestroy() {

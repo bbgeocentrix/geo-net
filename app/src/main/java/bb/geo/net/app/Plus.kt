@@ -4,7 +4,6 @@ import android.content.*
 import android.net.Uri
 import android.view.View
 import android.view.WindowManager
-import org.mozilla.geckoview.GeckoRuntimeSettings as G
 
 val menuIcons = intArrayOf(
   R.drawable.m_0, R.drawable.m_1, R.drawable.m_2, R.drawable.m_3, R.drawable.m_4, R.drawable.m_5, R.drawable.m_6, R.drawable.m_7, R.drawable.m_8, R.drawable.m_9, R.drawable.m_10, R.drawable.m_11, R.drawable.m_12, R.drawable.m_13, R.drawable.m_14, R.drawable.m_15, R.drawable.m_16, R.drawable.m_17, R.drawable.m_18, R.drawable.m_19, R.drawable.m_20, R.drawable.m_21, R.drawable.m_22, R.drawable.m_23, R.drawable.m_24, R.drawable.m_25, R.drawable.m_26, R.drawable.m_27, R.drawable.m_28, R.drawable.m_29, R.drawable.m_30, R.drawable.m_31, R.drawable.m_32, R.drawable.m_33, R.drawable.m_34, R.drawable.m_35, R.drawable.m_36, R.drawable.m_37, R.drawable.m_38, R.drawable.m_39, R.drawable.m_40, R.drawable.m_41, R.drawable.m_42)
@@ -19,9 +18,6 @@ private fun MainActivity.togglePlus(key: String, def: Boolean = false): Boolean 
 
 fun MainActivity.applyPlus() {
   val s = runtime.settings
-  s.javaScriptEnabled = !prefs.getBoolean("js_off", false)
-  s.setAllowInsecureConnections(if (prefs.getBoolean("https_only", false)) G.HTTPS_ONLY else G.ALLOW_ALL)
-  s.preferredColorScheme = if (prefs.getBoolean("web_dark", false)) G.COLOR_SCHEME_DARK else G.COLOR_SCHEME_SYSTEM
   s.remoteDebuggingEnabled = prefs.getBoolean("debug", false)
   if (prefs.getBoolean("awake", false)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -55,9 +51,9 @@ fun MainActivity.plusMenu() = gridMenu("Extra Plus", listOf(
       prefs.edit().putString("hosts_data", all.joinToString("\n")).apply()
       HostsEngine.blocked.addAll(plusHosts); toast("${plusHosts.size} hosts added")
     }
-    2 -> { togglePlus("js_off"); tab.s.reload() }
-    3 -> togglePlus("https_only")
-    4 -> togglePlus("web_dark")
+    2 -> flip("js", true)
+    3 -> flip("https", false)
+    4 -> flip("dark", true)
     5 -> togglePlus("debug")
     6 -> list("Text size", listOf("80%", "100%", "130%", "160%")) {
       runtime.settings.automaticFontSizeAdjustment = false
