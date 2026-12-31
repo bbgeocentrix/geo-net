@@ -1,3 +1,11 @@
+GEO-NET v5.0 - background + settings update
+English: black page after background fixed; background media with notification; settings in categories without popups; extension install fixed
+Sinhala: background ගිහින් එද්දී black වීම හැදුවා; notification සමඟ background play; category අනුව settings page; extension install හැදුවා
+
+GEO-NET v5.0 - UI update
+English: arm64-v8a only (smaller APK); new Settings screen; 5x3 menu; new Home with shortcuts and bookmarks; submenus full screen; Settings switches no longer reset on restart
+Sinhala: arm64-v8a පමණයි (APK size අඩුයි); අලුත් Settings screen; 5x3 menu; shortcuts සහ bookmarks සහිත Home page; submenus full screen; restart කළාම settings reset වීම හැදුවා
+
 GEO-NET v5.0 - build fix (2026-12-31)
 English:
 - Kotlin Gradle plugin set to 2.4.20 (matches GeckoView 159); compileSdk 37.2
@@ -5,7 +13,9 @@ English:
 - Fixed duplicate flip() (Plus.kt) and settings() recursive type (Extra.kt)
 - Fixed GeckoView calls that do not exist: script inject, back/forward, clear cache/cookies
 - Fixed clipboard constant, QR scan open, bottom bar buttons, glass blur check
+- APK check: 3 ABIs (GeckoView 144+ has no 32-bit x86)
 Sinhala:
+- APK check එක ABI 3කට වෙනස් කළා (GeckoView 144+ හි 32-bit x86 නැත)
 - Kotlin 2.4.20 සහ compileSdk 37.2 යෙදුවා
 - autofill_service.xml නිවැරදි folder එකට (res/xml/) ගෙන ගියා
 - flip() සහ settings() code errors හැදුවා
