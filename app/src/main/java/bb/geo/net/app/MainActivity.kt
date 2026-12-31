@@ -410,7 +410,7 @@ class MainActivity : Activity() {
     }
     if (grouped) row.addView(View(this).apply { setBackgroundColor(tint) }, LinearLayout.LayoutParams(px(5), px(30)).apply { rightMargin = px(5) })
     row.addView(ImageView(this).apply {
-      val icon = siteIcons[Uri.parse(t.url).host]
+      val icon = siteIcons[Uri.parse(t.url).host.orEmpty()]
       if (icon != null) setImageBitmap(icon) else { setImageResource(R.drawable.ic_public); loadIcon(t) }
       scaleType = ImageView.ScaleType.FIT_CENTER
     }, LinearLayout.LayoutParams(px(if (wide) 36 else 20), px(if (wide) 36 else 20)))
