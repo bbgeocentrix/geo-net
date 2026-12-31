@@ -23,29 +23,6 @@ fun Activity.immersive(on: Boolean) {
     View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 }
 
-fun MainActivity.scriptStore() {
-  val addons = listOf("uBlock Origin" to "ublock-origin", "Dark Reader" to "darkreader", "SponsorBlock" to "sponsorblock",
-    "Privacy Badger" to "privacy-badger17", "ClearURLs" to "clearurls", "Violentmonkey" to "violentmonkey",
-    "Return YouTube Dislikes" to "return-youtube-dislikes", "Decentraleyes" to "decentraleyes",
-    "I don't care about cookies" to "i-dont-care-about-cookies", "Background video play" to "video-background-play-fix")
-  val scripts = listOf(
-    "Dark page" to "document.documentElement.style.filter='invert(1) hue-rotate(180deg)'",
-    "Enable zoom" to "document.querySelector('meta[name=viewport]')?.setAttribute('content','width=device-width,initial-scale=1,user-scalable=yes')",
-    "Enable text copy" to "document.querySelectorAll('*').forEach(e=>e.style.userSelect='text')",
-    "Video speed 2x" to "document.querySelectorAll('video').forEach(v=>v.playbackRate=2)",
-    "Hide images" to "document.querySelectorAll('img').forEach(e=>e.style.display='none')",
-    "Scroll to bottom" to "window.scrollTo(0,document.body.scrollHeight)")
-  list("Scripts and extensions", addons.map { "Extension: ${it.first}" } + scripts.map { "Script: ${it.first}" }) { i ->
-    if (i < addons.size) install("https://addons.mozilla.org/firefox/downloads/latest/${addons[i].second}/latest.xpi")
-    else {
-      val s = scripts[i - addons.size]
-      val all = loadScripts()
-      all.removeAll { it.first == s.first }; all.add(s); saveScripts(all)
-      toast("Added to Scripts: ${s.first}")
-    }
-  }
-}
-
 class DownloadsActivity : Activity() {
   private val cats = listOf("All", "Video", "Audio", "Images", "Documents", "Apps", "Other")
   private var cat = "All"

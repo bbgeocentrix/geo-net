@@ -14,7 +14,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 import java.io.File
 
 fun MainActivity.flag(k: String, def: Boolean = false) = prefs.getBoolean(k, def)
-private fun MainActivity.flip(k: String, def: Boolean = false) {
+private fun MainActivity.flipPref(k: String, def: Boolean = false) {
   prefs.edit().putBoolean(k, !flag(k, def)).apply(); applyExtras()
 }
 private fun mark(on: Boolean) = if (on) " (on)" else " (off)"
@@ -36,7 +36,7 @@ fun MainActivity.applyExtras() {
   else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 }
 
-fun MainActivity.extrasMenu() = list("Extras", listOf("Script store", "Injector", "Download boost",
+fun MainActivity.extrasMenu(): Unit = list("Extras", listOf("Script store", "Injector", "Download boost",
   "Batch download", "Security", "Permissions", "Page tools", "Customize UI", "Download media")) {
   when (it) {
     0 -> scriptStore()
@@ -68,10 +68,23 @@ private val storeScripts = listOf(
   "Show passwords" to "document.querySelectorAll('input[type=password]').forEach(e=>e.type='text');"
 )
 
-fun MainActivity.scriptStore() = list("Script store", storeScripts.map { it.first }) { i ->
-  list(storeScripts[i].first, listOf("Run now", "Add to my scripts")) { a ->
-    if (a == 0) injectScript(storeScripts[i].second)
-    else { saveScripts(loadScripts().filter { p -> p.first != storeScripts[i].first } + storeScripts[i]); toast("Added") }
+private val storeAddons = listOf(
+  "uBlock Origin" to "ublock-origin", "Dark Reader" to "darkreader", "SponsorBlock" to "sponsorblock",
+  "Privacy Badger" to "privacy-badger17", "ClearURLs" to "clearurls", "Violentmonkey" to "violentmonkey",
+  "Return YouTube Dislikes" to "return-youtube-dislikes", "Decentraleyes" to "decentraleyes",
+  "I don't care about cookies" to "i-dont-care-about-cookies", "Background video play" to "video-background-play-fix"
+)
+
+fun MainActivity.scriptStore(): Unit {
+  list("Scripts and extensions", storeAddons.map { "Extension: ${it.first}" } + storeScripts.map { "Script: ${it.first}" }) { i ->
+    if (i < storeAddons.size) install("https://addons.mozilla.org/firefox/downloads/latest/${storeAddons[i].second}/latest.xpi")
+    else {
+      val s = storeScripts[i - storeAddons.size]
+      list(s.first, listOf("Run now", "Add to my scripts")) { a ->
+        if (a == 0) injectScript(s.second)
+        else { saveScripts(loadScripts().filter { p -> p.first != s.first } + s); toast("Added") }
+      }
+    }
   }
 }
 
@@ -102,7 +115,7 @@ fun MainActivity.securityMenu() = list("Security", listOf(
   "HTTPS only" + mark(flag("https_only")), "Strict tracking protection" + mark(flag("strict_etp")),
   "Block screenshots" + mark(flag("secure_screen")), "Disable JavaScript" + mark(flag("js_off"))
 )) {
-  flip(listOf("https_only", "strict_etp", "secure_screen", "js_off")[it])
+  flipPref(listOf("https_only", "strict_etp", "secure_screen", "js_off")[it])
   toast("Saved. Restart if turning strict protection off")
 }
 
@@ -131,7 +144,7 @@ fun MainActivity.pageTools() = list("Page tools", listOf("Save page as PDF", "Te
         if (v[it] == 100) runtime.settings.fontSizeFactor = 1f
       }
     }
-    2 -> flip("force_zoom")
+    2 -> flipPref("force_zoom")
     3 -> newTab("view-source:" + tab.url)
   }
 }
@@ -145,14 +158,14 @@ fun MainActivity.arrangeTop(top: LinearLayout) {
   (order("top_order", topNames) + "Address" + "Menu").distinct().forEach { n -> views[n]?.let { top.addView(it) } }
 }
 
-fun MainActivity.customizeUi() = list("Customize", listOf("Top bar", "Bottom bar", "Mini menu",
+fun MainActivity.customizeUi(): Unit = list("Customize", listOf("Top bar", "Bottom bar", "Mini menu",
   "Keep screen on" + mark(flag("keep_on")), "Reset all")) { i ->
   val all = actions().map { it.name }
   when (i) {
     0 -> editOrder("top_order", topNames, topNames)
     1 -> editOrder("bar_order", barDefault, all)
     2 -> editOrder("mini_order", miniDefault, all)
-    3 -> flip("keep_on")
+    3 -> flipPref("keep_on")
     4 -> { prefs.edit().remove("top_order").remove("bar_order").remove("mini_order").apply(); recreate() }
   }
 }
