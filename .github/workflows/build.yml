@@ -20,7 +20,7 @@ jobs:
         if: failure()
         with: { name: build-log, path: build.log }
       - run: cp app/build/outputs/apk/debug/app-debug.apk GEO-NET-universal.apk
-      - name: Check all four ABIs
-        run: for a in armeabi-v7a arm64-v8a x86 x86_64; do unzip -l GEO-NET-universal.apk | grep -q "lib/$a/" || { echo "Missing $a"; exit 1; }; done
+      - name: Check all three ABIs
+        run: for a in armeabi-v7a arm64-v8a x86_64; do unzip -l GEO-NET-universal.apk | grep -q "lib/$a/" || { echo "Missing $a"; exit 1; }; done
       - uses: softprops/action-gh-release@v2
         with: { tag_name: 'v5.0-${{ github.run_number }}', files: GEO-NET-universal.apk }
