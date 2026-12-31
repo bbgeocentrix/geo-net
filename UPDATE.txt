@@ -1,3 +1,15 @@
+GEO-NET v5.0 - v14 download crash fix
+English: new-window download links no longer open the session twice; safer download service; crash log shown on next start. Not yet built.
+Sinhala: download button crash එක හැදුවා; crash log එක ඊළඟ start එකේ පෙන්වයි. තවම build කර නැත.
+
+GEO-NET v5.0 - v13
+English: script/extension list, downloads screen with categories, auto tab groups, drop-downs at click point, notch full screen. Not yet built.
+Sinhala: script/extension list, downloads screen, auto tab groups, dropdown menus, full screen. තවම build කර නැත.
+
+GEO-NET v5.0 - build fix (v12)
+English: fixed 3 Kotlin compile errors from build #24.
+Sinhala: build #24 හි Kotlin errors 3 හැදුවා.
+
 GEO-NET v5.0 - popup icons (2026-12-31)
 English: icons in player drop-downs and dialog buttons. Not yet built or tested.
 Sinhala: player menus සහ dialog buttons වල icons. තවම build/test කර නැත.
