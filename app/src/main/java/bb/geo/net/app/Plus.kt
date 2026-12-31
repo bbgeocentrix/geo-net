@@ -12,7 +12,7 @@ val menuIcons = intArrayOf(
 private fun MainActivity.copy(t: String) {
   getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", t)); toast("Copied")
 }
-private fun MainActivity.flip(key: String, def: Boolean = false): Boolean {
+private fun MainActivity.togglePlus(key: String, def: Boolean = false): Boolean {
   val v = !prefs.getBoolean(key, def); prefs.edit().putBoolean(key, v).apply()
   toast(if (v) "On" else "Off"); applyPlus(); return v
 }
@@ -55,16 +55,16 @@ fun MainActivity.plusMenu() = gridMenu("Extra Plus", listOf(
       prefs.edit().putString("hosts_data", all.joinToString("\n")).apply()
       HostsEngine.blocked.addAll(plusHosts); toast("${plusHosts.size} hosts added")
     }
-    2 -> { flip("js_off"); tab.s.reload() }
-    3 -> flip("https_only")
-    4 -> flip("web_dark")
-    5 -> flip("debug")
+    2 -> { togglePlus("js_off"); tab.s.reload() }
+    3 -> togglePlus("https_only")
+    4 -> togglePlus("web_dark")
+    5 -> togglePlus("debug")
     6 -> list("Text size", listOf("80%", "100%", "130%", "160%")) {
       runtime.settings.automaticFontSizeAdjustment = false
       runtime.settings.fontSizeFactor = floatArrayOf(0.8f, 1f, 1.3f, 1.6f)[it]
     }
-    7 -> flip("awake")
-    8 -> flip("hide_tabs")
+    7 -> togglePlus("awake")
+    8 -> togglePlus("hide_tabs")
     9 -> ask("File link") { if (it.startsWith("http")) managed(it) }
     10 -> if (tab.url.startsWith("http")) managed(tab.url)
     11 -> jobs.filter { it.state == "running" }.forEach { it.state = "paused" }

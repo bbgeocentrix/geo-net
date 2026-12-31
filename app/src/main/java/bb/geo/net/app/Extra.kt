@@ -237,7 +237,8 @@ fun MainActivity.more() = list("More", listOf(
   }
 }
 
-fun MainActivity.settings() = list("Settings", listOf(
+fun MainActivity.settings() {
+  list("Settings", listOf(
   "JavaScript", "Dark mode (UI+web)", "3rd-party cookies block", "GPC protection",
   "HTTPS-only mode", "Anti-tracking", "Block popups", "App lock", "Secure keyboard",
   "DNT note (via GPC)", "Save data / lite note", "Orientation default",
@@ -286,4 +287,5 @@ fun MainActivity.settings() = list("Settings", listOf(
     22 -> toggleGlassBlur()
     23 -> toast("GEO-NET v5.0\nbb.geo.net.app\nGEOCENTRIX-LK · BIG BOSS")
   }
+}
 }

@@ -149,7 +149,7 @@ class MainActivity : Activity() {
     }
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
-    top.addView(iconBtn(R.drawable.ic_menu, "Menu") { menu() })
+    top.addView(iconBtn(R.drawable.ic_menu, "Menu", { menu() }))
     root.addView(top)
 
     prog = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -171,11 +171,11 @@ class MainActivity : Activity() {
       { if (tab.back) tab.s.goBack() }, { historyNav(true) }))
     bottom.addView(iconBtnWeighted(R.drawable.ic_forward, "Forward",
       { if (tab.fwd) tab.s.goForward() }, { historyNav(false) }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_star, "Bookmarks") { saved("marks") })
-    bottom.addView(iconBtnWeighted(R.drawable.ic_home, "Home") { showHomeDashboard() })
-    bottom.addView(iconBtnWeighted(R.drawable.ic_history, "History") { saved("history") })
-    bottom.addView(iconBtnWeighted(R.drawable.ic_download, "Downloads") { downloadList() })
-    bottom.addView(iconBtnWeighted(R.drawable.ic_menu, "Menu") { menu() })
+    bottom.addView(iconBtnWeighted(R.drawable.ic_star, "Bookmarks", { saved("marks") }))
+    bottom.addView(iconBtnWeighted(R.drawable.ic_home, "Home", { showHomeDashboard() }))
+    bottom.addView(iconBtnWeighted(R.drawable.ic_history, "History", { saved("history") }))
+    bottom.addView(iconBtnWeighted(R.drawable.ic_download, "Downloads", { downloadList() }))
+    bottom.addView(iconBtnWeighted(R.drawable.ic_menu, "Menu", { menu() }))
     root.addView(bottom)
 
     setContentView(root)
@@ -482,7 +482,7 @@ class MainActivity : Activity() {
     when (i) {
       0 -> { prefs.edit().remove("history").apply(); toast("History cleared") }
       1 -> { prefs.edit().remove("marks").apply(); toast("Bookmarks cleared") }
-      2 -> { runtime.storageController.clearData(StorageController.ClearFlags.COOKIES_AND_SITE_DATA); toast("Cookies cleared") }
+      2 -> { runtime.storageController.clearData(StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES); toast("Cookies cleared") }
       3 -> { runtime.storageController.clearData(StorageController.ClearFlags.ALL_CACHES); toast("Cache cleared") }
       4 -> {
         runtime.storageController.clearData(StorageController.ClearFlags.ALL)

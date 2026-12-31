@@ -121,7 +121,7 @@ object Injector {
 
   fun inject(act: MainActivity, code: String) {
     try {
-      act.tab.s.evaluateJS(code)
+      act.tab.s.loadUri("javascript:" + android.net.Uri.encode("(function(){$code})();void(0)"))
       act.toast("Injected")
     } catch (e: Exception) {
       act.toast("Inject failed: ${e.message}")
@@ -209,7 +209,7 @@ fun MainActivity.hostsManager() {
               toast("Removed $h")
             }
             1 -> {
-              (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+              (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("host", h))
               toast("Copied")
             }
@@ -251,7 +251,7 @@ fun MainActivity.scriptsInjectorMenu() {
               toast("Deleted")
             }
             3 -> {
-              (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+              (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("js", s.second))
               toast("Copied")
             }
@@ -370,7 +370,7 @@ fun MainActivity.clearCookies() {
 
 fun MainActivity.clearCacheOnly() {
   try {
-    runtime.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.CACHED_FILES)
+    runtime.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL_CACHES)
     toast("Cache cleared")
   } catch (e: Exception) { toast("Failed") }
 }
@@ -436,8 +436,8 @@ fun MainActivity.webviewManageTools() {
       0 -> tab.s.reload()
       1 -> try { tab.s.reload() } catch (_: Exception) {}
       2 -> tab.s.stop()
-      3 -> if (tab.s.canGoBack) tab.s.goBack() else toast("No back")
-      4 -> if (tab.s.canGoForward) tab.s.goForward() else toast("No forward")
+      3 -> if (tab.back) tab.s.goBack() else toast("No back")
+      4 -> if (tab.fwd) tab.s.goForward() else toast("No forward")
       5 -> try { view.setDynamicToolbarMaxHeight(0) } catch (_: Exception) {}
       6 -> toast("Pinch or use system zoom")
       7 -> toast("Zoom reset")
@@ -571,13 +571,13 @@ fun MainActivity.moreUtilities() {
   )) { i ->
     when (i) {
       0 -> {
-        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+        (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager)
           .setPrimaryClip(ClipData.newPlainText("url", tab.url))
         toast("URL copied")
       }
       1 -> {
         val t = "${tab.title}\n${tab.url}"
-        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+        (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager)
           .setPrimaryClip(ClipData.newPlainText("page", t))
         toast("Title+URL copied")
       }
@@ -586,7 +586,7 @@ fun MainActivity.moreUtilities() {
       4 -> try {
         val scanner = com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(this)
         scanner.startScan().addOnSuccessListener { bar ->
-          bar.rawValue?.let { load(it) }
+          bar.rawValue?.let { go(it) }
         }
       } catch (e: Exception) { toast("Scanner unavailable") }
       5 -> try {
@@ -595,7 +595,7 @@ fun MainActivity.moreUtilities() {
             android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM), 42)
       } catch (_: Exception) { toast("Voice not available") }
       6 -> toast("QR generation requires extra lib – URL copied instead").also {
-        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+        (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager)
           .setPrimaryClip(ClipData.newPlainText("url", tab.url))
       }
       7 -> try {

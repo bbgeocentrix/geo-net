@@ -108,9 +108,8 @@ fun MainActivity.applyChromeGlass() {
   if (!prefs.getBoolean("glass_blur", true)) return
   if (Build.VERSION.SDK_INT < 31) return
   try {
-    if (::bottom.isInitialized) {
-      bottom.setBackgroundColor(Color.parseColor("#99101820"))
-    }
+    // Throws if the bar is not built yet; the catch below handles that.
+    bottom.setBackgroundColor(Color.parseColor("#99101820"))
   } catch (_: Exception) {}
 }
 

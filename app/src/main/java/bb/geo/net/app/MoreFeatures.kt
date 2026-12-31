@@ -208,7 +208,7 @@ fun MainActivity.sitePermsMenu() {
       2 -> { add("popups", host); toast("Popups allowed: $host") }
       3 -> { HostsEngine.blocked.add(host.lowercase()); saveHosts(); toast("Blocked $host") }
       4 -> {
-        runtime.storageController.clearData(StorageController.ClearFlags.COOKIES_AND_SITE_DATA)
+        runtime.storageController.clearData(StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES)
         toast("Site data cleared")
       }
       5 -> toast("Per-origin Gecko permission UI is limited in this shell")
