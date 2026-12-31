@@ -90,8 +90,10 @@ fun MainActivity.extensionManager() {
     else list("Extensions", x.map { (it.metaData.name ?: it.id) + if (it.metaData.enabled) " (on)" else " (off)" }) { i ->
       val e = x[i]
       val c = runtime.webExtensionController
-      list("Extension", listOf(if (e.metaData.enabled) "Disable" else "Enable", "Remove")) { a ->
+      list("Extension", listOf(if (e.metaData.enabled) "Disable" else "Enable", "Remove", "Open popup", "Settings page")) { a ->
         if (a == 1) c.uninstall(e)
+        else if (a == 2) openExtensionPopup(e)
+        else if (a == 3) e.metaData.optionsPageUrl?.let { newTab(it) } ?: toast("No settings page")
         else if (e.metaData.enabled) c.disable(e, WebExtensionController.EnableSource.USER)
         else c.enable(e, WebExtensionController.EnableSource.USER)
       }

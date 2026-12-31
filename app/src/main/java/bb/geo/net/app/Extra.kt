@@ -78,9 +78,11 @@ fun MainActivity.longPress(link: String?, src: String?, media: Boolean) {
     items.add("Extra tools…")
     items.add("Security options…")
   }
+  items.addAll(extraPressItems)
   items.add("More actions…")
   dropdown(items, lpX, lpY) { i ->
     when {
+      items.getOrNull(i) in extraPressItems -> extraPress(items[i], u, src)
       items.getOrNull(i) == "More actions…" -> moreActions(u, src)
       i == 0 -> newTab(u)
       i == 1 -> newTab(u, true)

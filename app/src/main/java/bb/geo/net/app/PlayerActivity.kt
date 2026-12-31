@@ -63,6 +63,21 @@ class PlayerActivity : Activity() {
     topBar.addView(tbtn("PiP") {
       try { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) } catch (_: Exception) {}
     })
+    topBar.addView(tbtn("More") {
+      val names = arrayOf("Loop on", "Loop off", "Mute", "Unmute", "Rotate", "Sleep in 30 min")
+      android.app.AlertDialog.Builder(this).setItems(names) { _, w ->
+        try {
+          when (w) {
+            0 -> player?.isLooping = true
+            1 -> player?.isLooping = false
+            2 -> player?.setVolume(0f, 0f)
+            3 -> player?.setVolume(1f, 1f)
+            4 -> requestedOrientation = if (resources.configuration.orientation == 1) 0 else 1
+            5 -> video.postDelayed({ video.pause() }, 30 * 60000L)
+          }
+        } catch (_: IllegalStateException) {}
+      }.show()
+    })
     topBar.addView(tbtn("Lock") {
       val shield = FrameLayout(this).apply { isClickable = true }
       shield.addView(tbtn("Unlock") { box.removeView(shield) }, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))

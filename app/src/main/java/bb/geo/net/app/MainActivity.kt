@@ -21,7 +21,7 @@ class Tab(val s: GeckoSession, val private: Boolean) {
 
 class MainActivity : Activity() {
   companion object { var engine: GeckoRuntime? = null; var instance: MainActivity? = null }
-  val runtime get() = engine ?: GeckoRuntime.create(applicationContext).also { engine = it }
+  val runtime get() = engine ?: GeckoRuntime.create(applicationContext, org.mozilla.geckoview.GeckoRuntimeSettings.Builder().extensionsWebAPIEnabled(true).build()).also { engine = it }
   val prefs by lazy { getSharedPreferences("geo", 0) }
   val tabs = mutableListOf<Tab>()
   var siteBtn: ImageButton? = null
@@ -150,9 +150,11 @@ class MainActivity : Activity() {
     doh(prefs.getString("doh", "") ?: "")
     loadHosts()
     turbo()
+    applyExtras()
     Notify.ensureChannels(this)
     applyChromeGlass()
     allowExtensionInstalls()
+    hookExtensions()
     siteNotifications()
     videoDetector()
 
@@ -207,6 +209,7 @@ class MainActivity : Activity() {
     lateinit var more: ImageButton
     more = iconBtn(R.drawable.ic_more, "Menu") { mainMenu(more) }
     top.addView(more)
+    arrangeTop(top)
     root.addView(top)
     root.isFocusableInTouchMode = true
     root.addView(buildSearchPanel())
@@ -220,6 +223,7 @@ class MainActivity : Activity() {
     view = GeckoView(this)
     root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
 
+    root.addView(bottomBar(), LinearLayout.LayoutParams(-1, -2))
     setContentView(root)
     Downloads.load(this)
     applyPlus()
@@ -336,7 +340,7 @@ class MainActivity : Activity() {
     return t
   }
 
-  private fun showWhenOpen(t: Tab, tries: Int) {
+  fun showWhenOpen(t: Tab, tries: Int) {
     view.postDelayed({
       val i = tabs.indexOf(t)
       if (i >= 0) { if (t.s.isOpen) show(i) else if (tries < 30) showWhenOpen(t, tries + 1) }
@@ -359,7 +363,10 @@ class MainActivity : Activity() {
     cur = i
     revive(tab)
     view.releaseSession()
+    // Throttle hidden tabs to save CPU and battery.
+    tabs.forEach { if (it !== tab && it.s.isOpen) it.s.setActive(false) }
     view.setSession(tab.s)
+    tab.s.setActive(true)
     showAddress()
     refreshTabStrip()
   }
@@ -372,8 +379,16 @@ class MainActivity : Activity() {
     background = glassDrawable(28f, if (on) Color.parseColor("#CC1A3A6E") else GLASS_BG)
   }
 
+  private val stripUpdate = Runnable { buildTabStrip() }
+
+  /** Batches rapid title/URL updates, so tabs are not rebuilt under the finger. */
   fun refreshTabStrip() {
     if (!::tabRow.isInitialized) return
+    tabRow.removeCallbacks(stripUpdate)
+    tabRow.postDelayed(stripUpdate, 120)
+  }
+
+  private fun buildTabStrip() {
     tabRow.removeAllViews()
     val groupsNow = tabs.groupBy { groupOf(it) }
     val done = mutableSetOf<String>()
@@ -423,20 +438,10 @@ class MainActivity : Activity() {
       setColorFilter(if (grouped) tint else Color.WHITE)
       setPadding(px(8), px(8), px(8), px(8))
     }
-    fun menu() = android.widget.PopupMenu(this, end).apply {
-      listOf("Close", "Set group", "Remove from group", "Copy URL").forEachIndexed { i, n -> menu.add(0, i, i, n) }
-      setOnMenuItemClickListener {
-        when (it.itemId) {
-          0 -> { closeTab(tabs.indexOf(t)); changed() }
-          1 -> ask("Group name") { n -> groups[t] = n; t.group = n; t.solo = false; refreshTabStrip(); changed() }
-          2 -> { groups.remove(t); t.group = ""; t.solo = true; refreshTabStrip(); changed() }
-          3 -> getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", t.url))
-        }
-        true
-      }
-    }.show()
+    fun menu() = tabMenu(t, end, changed)
     end.setOnClickListener { if (grouped) menu() else { closeTab(tabs.indexOf(t)); changed() } }
     row.addView(end, LinearLayout.LayoutParams(px(36), px(36)))
+    row.setOnClickListener { show(tabs.indexOf(t)); changed() }
     row.setOnLongClickListener { menu(); true }
     return row
   }
@@ -515,7 +520,9 @@ class MainActivity : Activity() {
 
   fun install(url: String) {
     toast("Installing extension…")
-    runtime.webExtensionController.install(url)
+    runtime.webExtensionController.install(url).accept(
+      { e -> e?.let { hookExtension(it) }; toast("Installed ${e?.metaData?.name ?: "extension"}") },
+      { err -> toast("Install failed: ${err?.message ?: "unsigned or incompatible file"}") })
       .accept({ toast("Installed") }, { toast("Install failed") })
   }
 
@@ -572,6 +579,9 @@ class MainActivity : Activity() {
   fun clearMenu() = openSettings("clear")
 
   fun download(r: WebResponse) {
+    if (r.headers["content-type"]?.contains("x-xpinstall") == true || r.uri.substringBefore('?').endsWith(".xpi")) {
+      r.body?.close(); install(r.uri); return
+    }
     val name = android.webkit.URLUtil.guessFileName(r.uri, r.headers["content-disposition"], r.headers["content-type"])
     val body = r.body ?: return managed(r.uri, name)
     val j = Job(r.uri, name)

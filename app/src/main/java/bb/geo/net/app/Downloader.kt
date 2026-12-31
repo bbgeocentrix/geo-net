@@ -84,7 +84,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           val total = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull()
           if (c.responseCode == 206 && total != null) {
             size = total
-            val n = if (total > 1_000_000) act.prefs.getInt("conns", 8) else 1
+            val n = if (total > act.prefs.getInt("split_mb", 1) * 1_000_000L) act.prefs.getInt("conns", 8) else 1
             for (k in 0 until n) parts.add(longArrayOf(total * k / n, total * (k + 1) / n))
           }
           c.disconnect()
