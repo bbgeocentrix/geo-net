@@ -1,7 +1,11 @@
 plugins { id("com.android.application") }
 android {
   namespace = "bb.geo.net.app"
-  compileSdk = 37
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 2
+    }
+  }
   defaultConfig {
     applicationId = "bb.geo.net.app"
     minSdk = 29
