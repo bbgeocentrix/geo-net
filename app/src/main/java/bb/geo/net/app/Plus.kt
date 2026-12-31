@@ -42,9 +42,10 @@ fun MainActivity.plusMenu() = gridMenu("Extra Plus", listOf(
   "Page scripts / Injector", "Add extra block hosts", "JavaScript on/off", "HTTPS only on/off",
   "Web dark mode on/off", "Web debugging on/off", "Text size", "Keep screen awake", "Hide tab bar",
   "Download from link", "Download this page", "Pause all downloads", "Resume all downloads",
-  "App permissions", "Hide menu item", "Show all menu items", "Allow background run"
+  "App permissions", "Hide menu item", "Show all menu items", "Allow background run", "Page extras"
 )) { i ->
   when (i) {
+    17 -> pageMenu()
     0 -> list("Scripts", plusScripts.map { it.first }) { injectScript(plusScripts[it].second) }
     1 -> {
       val all = ((prefs.getString("hosts_data", "") ?: "").lines().filter { it.isNotBlank() } + plusHosts).distinct()

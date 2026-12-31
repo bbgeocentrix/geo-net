@@ -14,7 +14,7 @@ import org.mozilla.geckoview.*
 class Tab(val s: GeckoSession, val private: Boolean) {
   var url = ""; var title = ""; var back = false; var fwd = false; var group = ""
   var state: GeckoSession.SessionState? = null
-  var thumb: android.graphics.Bitmap? = null
+  var secure = false
   var solo = false // removed from its group by the user
   var hist: GeckoSession.HistoryDelegate.HistoryList? = null
 }
@@ -24,6 +24,7 @@ class MainActivity : Activity() {
   val runtime get() = engine ?: GeckoRuntime.create(applicationContext).also { engine = it }
   val prefs by lazy { getSharedPreferences("geo", 0) }
   val tabs = mutableListOf<Tab>()
+  var siteBtn: ImageButton? = null
   var cur = 0
   var lpX = 0; var lpY = 0
   private val openGroups = mutableSetOf<String>()
@@ -157,8 +158,7 @@ class MainActivity : Activity() {
     root.addView(stripBar)
 
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    bar = AutoCompleteTextView(this).apply {
-      addSuggestions(this)
+    bar = EditText(this).apply {
       hint = "Search or URL"; setSingleLine()
       background = glassDrawable(48f); setPadding(32, 20, 32, 20)
       setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -183,19 +183,21 @@ class MainActivity : Activity() {
         true
       }
     }
+    siteBtn = iconBtn(R.drawable.ic_info, "Site info") { siteInfo() }
+    top.addView(siteBtn)
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(iconBtn(R.drawable.ic_search, "Search engine") { engineMenu() })
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
-    top.addView(iconBtn(R.drawable.ic_public, "Page menu", { pageMenu() }))
+    top.addView(iconBtn(R.drawable.ic_add, "More") { addMenu() })
     root.addView(top)
-    root.addView(clipRow())
+    root.isFocusableInTouchMode = true
+    root.addView(buildSearchPanel())
 
     prog = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
       max = 100; progress = 0
       progressDrawable?.setColorFilter(neon, android.graphics.PorterDuff.Mode.SRC_IN)
     }
     root.addView(prog, LinearLayout.LayoutParams(-1, 8))
-    buildDualTopBar(root)
 
     view = GeckoView(this)
     root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -242,9 +244,9 @@ class MainActivity : Activity() {
     val t = Tab(s, private)
     s.progressDelegate = object : GeckoSession.ProgressDelegate {
       override fun onPageStart(session: GeckoSession, url: String) {
-        t.url = url
+        t.url = url; t.secure = false
         if (tabs.getOrNull(cur) == t) foundVideos.clear()
-        if (tabs.getOrNull(cur) == t) { bar.setText(url); prog.progress = 10 }
+        if (tabs.getOrNull(cur) == t) { showAddress(); prog.progress = 10 }
       }
       override fun onProgressChange(session: GeckoSession, p: Int) {
         if (tabs.getOrNull(cur) == t) prog.progress = p
@@ -258,7 +260,7 @@ class MainActivity : Activity() {
           ResourceSniffer.add(t.url)
         }
         refreshTabStrip()
-        if (success && tabs.getOrNull(cur) == t) view.postDelayed({ snapshot(t) }, 800)
+        if (success && tabs.getOrNull(cur) == t) loadIcon(t)
         if (success && prefs.getBoolean("auto_script", false) && tabs.getOrNull(cur) == t) {
           try { injectAllScripts() } catch (_: Exception) {}
         }
@@ -268,7 +270,7 @@ class MainActivity : Activity() {
         }
       }
       override fun onSessionStateChange(session: GeckoSession, state: GeckoSession.SessionState) { t.state = state }
-      override fun onSecurityChange(session: GeckoSession, securityInfo: GeckoSession.ProgressDelegate.SecurityInformation) {}
+      override fun onSecurityChange(session: GeckoSession, securityInfo: GeckoSession.ProgressDelegate.SecurityInformation) { t.secure = securityInfo.isSecure; if (tabs.getOrNull(cur) == t) showAddress() }
     }
     s.navigationDelegate = object : GeckoSession.NavigationDelegate {
       override fun onCanGoBack(session: GeckoSession, can: Boolean) { t.back = can }
@@ -279,7 +281,7 @@ class MainActivity : Activity() {
         hasUserGesture: Boolean
       ) {
         t.url = url ?: ""
-        if (tabs.getOrNull(cur) == t) bar.setText(t.url)
+        if (tabs.getOrNull(cur) == t) showAddress()
       }
       override fun onLoadRequest(
         session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest
@@ -361,7 +363,7 @@ class MainActivity : Activity() {
     revive(tab)
     view.releaseSession()
     view.setSession(tab.s)
-    bar.setText(tab.url)
+    showAddress()
     refreshTabStrip()
   }
 
@@ -408,9 +410,10 @@ class MainActivity : Activity() {
     }
     if (grouped) row.addView(View(this).apply { setBackgroundColor(tint) }, LinearLayout.LayoutParams(px(5), px(30)).apply { rightMargin = px(5) })
     row.addView(ImageView(this).apply {
-      if (t.thumb != null) setImageBitmap(t.thumb) else setImageResource(R.drawable.ic_public)
-      scaleType = ImageView.ScaleType.CENTER_CROP
-    }, LinearLayout.LayoutParams(px(if (wide) 56 else 26), px(if (wide) 72 else 30)))
+      val icon = siteIcons[Uri.parse(t.url).host]
+      if (icon != null) setImageBitmap(icon) else { setImageResource(R.drawable.ic_public); loadIcon(t) }
+      scaleType = ImageView.ScaleType.FIT_CENTER
+    }, LinearLayout.LayoutParams(px(if (wide) 36 else 20), px(if (wide) 36 else 20)))
     row.addView(TextView(this).apply {
       text = (if (t.private) "[P] " else "") + t.title.ifEmpty { t.url.ifEmpty { "New tab" } }
       setTextColor(Color.WHITE); maxLines = if (wide) 2 else 1
@@ -447,6 +450,7 @@ class MainActivity : Activity() {
 
   fun go(q: String) {
     val x = q.trim(); if (x.isEmpty()) return
+    closeSearch()
     val engine = if (tab.private)
       (prefs.getString("engine_private", null) ?: prefs.getString("engine", "google.com/search?q="))
     else prefs.getString("engine", "google.com/search?q=")
@@ -587,6 +591,7 @@ class MainActivity : Activity() {
 
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() {
+    if (::bar.isInitialized && bar.hasFocus()) { closeSearch(); showAddress(); return }
     when {
       tabs.isNotEmpty() && bottom.visibility == View.GONE -> { tab.s.exitFullScreen(); bottom.visibility = View.VISIBLE; window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
       tabs.isNotEmpty() && tab.back -> tab.s.goBack()

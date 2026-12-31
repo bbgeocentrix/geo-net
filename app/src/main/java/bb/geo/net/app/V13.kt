@@ -82,19 +82,34 @@ class DownloadsActivity : Activity() {
   override fun onResume() { super.onResume(); handler.post(tick) }
   override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
 
+  private fun size(b: Long) = if (b >= 1048576) "%.1f MB".format(b / 1048576.0) else "${b / 1024} KB"
+
+  private fun line(j: Job): String {
+    val total = if (j.size > 0) size(j.size) else "unknown"
+    val head = "${j.name}\n${category(j)} · ${j.state}"
+    return if (j.state == "done") "$head · ${size(j.done)}"
+    else if (j.state == "running" && j.info.isNotEmpty()) "$head\n${j.info}"
+    else "$head\n${size(j.done)} / $total"
+  }
+
   private fun draw() {
     val items = jobs.filter { cat == "All" || category(it) == cat }
-    val labels = items.map { "${it.name}\n${category(it)} · ${it.state} · ${it.percent}% · ${it.done / 1024} KB" }
-    val key = cat + labels.joinToString()
+    val labels = items.map { line(it) }
+    val key = cat + items.indices.joinToString { labels[it] + items[it].percent }
     if (key == shown) return
     shown = key
     box.removeAllViews()
     if (items.isEmpty()) box.addView(TextView(this).apply { text = "No downloads"; setTextColor(Color.WHITE) })
     items.forEachIndexed { i, j ->
-      box.addView(TextView(this).apply {
-        text = labels[i]; setTextColor(Color.WHITE); textSize = 14f; setPadding(32, 28, 32, 28)
+      val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(32, 28, 32, 28)
         background = glassDrawable(32f); setOnClickListener { details(j) }
-      }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
+      }
+      card.addView(TextView(this).apply { text = labels[i]; setTextColor(Color.WHITE); textSize = 14f })
+      if (j.state != "done") card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        max = 100; progress = j.percent.toInt(); isIndeterminate = j.size <= 0 && j.state == "running"
+      }, LinearLayout.LayoutParams(-1, -2))
+      box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
   }
 

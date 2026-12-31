@@ -60,15 +60,7 @@ fun MainActivity.engineMenu() {
   }
 }
 
-fun MainActivity.tabsDialog() {
-  runCatching {
-    val current = tabs.getOrNull(cur)
-    view.capturePixels().accept({ b ->
-      if (b != null) current?.thumb = Bitmap.createScaledBitmap(b, 240, maxOf(1, 240 * b.height / b.width), true)
-      showTabList()
-    }, { showTabList() })
-  }.onFailure { showTabList() }
-}
+fun MainActivity.tabsDialog() = showTabList()
 
 private fun MainActivity.showTabList() {
   val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 16, 24, 16) }
@@ -115,57 +107,24 @@ fun Job.fixName(head: ByteArray? = null) {
   } else name = base
 }
 
-fun MainActivity.snapshot(t: Tab) {
-  if (tabs.getOrNull(cur) != t) return
-  runCatching {
-    view.capturePixels().accept({ b ->
-      if (b != null && tabs.getOrNull(cur) == t) {
-        t.thumb = Bitmap.createScaledBitmap(b, 240, maxOf(1, 240 * b.height / b.width), true)
-        refreshTabStrip()
-      }
-    }, { })
-  }
-}
+val siteIcons = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-fun MainActivity.clipRow(): LinearLayout {
-  val clip = getSystemService(android.content.ClipboardManager::class.java)
-  fun pasted() = clip.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-  val row = LinearLayout(this)
-  fun add(label: String, f: () -> Unit) = row.addView(Button(this).apply {
-    text = label; textSize = 12f; isAllCaps = false; setOnClickListener { f() }
-  }, LinearLayout.LayoutParams(0, -2, 1f))
-  add("📋 Copy URL") { clip.setPrimaryClip(android.content.ClipData.newPlainText("url", tab.url)); toast("Copied") }
-  add("📥 Paste") { bar.requestFocus(); bar.setText(pasted()); bar.setSelection(bar.length()) }
-  add("➡️ Paste & go") { val x = pasted(); if (x.isNotBlank()) go(x) }
-  return row
-}
-
-fun MainActivity.addSuggestions(box: AutoCompleteTextView) {
-  val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_dropdown_item_1line, mutableListOf<String>()) {
-    private val f = object : Filter() {
-      override fun performFiltering(q: CharSequence?): FilterResults {
-        val x = q?.toString()?.trim().orEmpty()
-        val found = mutableListOf<String>()
-        if (x.length > 1 && "://" !in x && box.hasFocus() && tabs.getOrNull(cur)?.private != true) runCatching {
-          val c = java.net.URL("https://suggestqueries.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&q=" +
-            java.net.URLEncoder.encode(x, "UTF-8")).openConnection()
-          c.connectTimeout = 2000; c.readTimeout = 2000
-          val a = JSONArray(c.getInputStream().bufferedReader().use { it.readText() }).getJSONArray(1)
-          for (i in 0 until minOf(a.length(), 6)) found.add(a.getString(i))
-        }
-        return FilterResults().apply { values = found; count = found.size }
-      }
-      override fun publishResults(q: CharSequence?, r: FilterResults) {
-        clear()
-        (r.values as? List<*>)?.forEach { add(it.toString()) }
-        notifyDataSetChanged()
-      }
-    }
-    override fun getFilter(): Filter = f
-  }
-  box.setAdapter(adapter)
-  box.threshold = 2
-  box.setOnItemClickListener { p, _, i, _ -> go(p.getItemAtPosition(i).toString()) }
+/** Fetches the site's own /favicon.ico once per host. Private tabs are skipped. */
+fun MainActivity.loadIcon(t: Tab) {
+  val u = android.net.Uri.parse(t.url)
+  val host = u.host ?: return
+  if (t.private || u.scheme != "https") return
+  if (siteIcons.containsKey(host)) { view.post { refreshTabStrip() }; return }
+  if (!asked.add(host)) return
+  Thread {
+    val icon = runCatching {
+      val c = java.net.URL("https://$host/favicon.ico").openConnection()
+      c.connectTimeout = 4000; c.readTimeout = 4000
+      c.getInputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+    if (icon != null) { siteIcons[host] = icon; runOnUiThread { refreshTabStrip() } }
+  }.start()
 }
 
 fun android.app.Activity.downloadPlaying() {
