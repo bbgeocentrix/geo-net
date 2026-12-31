@@ -251,9 +251,10 @@ fun MainActivity.incognitoMenu() {
 }
 
 fun MainActivity.showHomeDashboard() {
-  val d = android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar)
+  val d = android.app.Dialog(this, bb.geo.net.app.R.style.GeoTheme)
   val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 36, 28, 60) }
   val w = (resources.displayMetrics.widthPixels - 56) / 4
+  fun on(k: String) = prefs.getBoolean("home_$k", true)
   fun open(u: String) { d.dismiss(); go(u) }
   fun redraw() { d.dismiss(); showHomeDashboard() }
   fun label(t: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
@@ -266,16 +267,24 @@ fun MainActivity.showHomeDashboard() {
       2 -> { remove(); redraw() }
     }
   }
-  col.addView(label("GEO-NET Home", 24f, NEON))
+  col.addView(label(prefs.getString("home_title", null) ?: "GEO-NET Home", 24f, NEON))
   val search = EditText(this).apply {
     hint = "Search or URL"; setSingleLine(); background = glassDrawable(48f); setPadding(32, 24, 32, 24)
     setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
     imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
     setOnEditorActionListener { v, _, _ -> open(v.text.toString()); true }
   }
-  col.addView(search)
+  if (on("search")) col.addView(search)
+  col.addView(styledButton("Customize home") {
+    val keys = arrayOf("search", "shortcuts", "marks", "history")
+    val checked = BooleanArray(keys.size) { on(keys[it]) }
+    android.app.AlertDialog.Builder(this).setTitle("Show on home")
+      .setMultiChoiceItems(arrayOf("Search bar", "Shortcuts", "Bookmarks", "Recent"), checked) { _, i, v ->
+        prefs.edit().putBoolean("home_" + keys[i], v).apply()
+      }.setPositiveButton("Done") { _, _ -> redraw() }.showIcons()
+  })
 
-  col.addView(label("Shortcuts", 18f, NEON))
+  if (on("shortcuts")) col.addView(label("Shortcuts", 18f, NEON))
   val saved = prefs.getString("shortcuts", null) ?: listOf(
     "Google\thttps://www.google.com", "YouTube\thttps://www.youtube.com",
     "DuckDuckGo\thttps://duckduckgo.com", "Wikipedia\thttps://wikipedia.org",
@@ -302,7 +311,7 @@ fun MainActivity.showHomeDashboard() {
       }
     }
   })
-  col.addView(grid)
+  if (on("shortcuts")) col.addView(grid)
 
   fun links(title: String, urls: List<String>, key: String) {
     col.addView(label(title, 18f, NEON))
@@ -318,8 +327,14 @@ fun MainActivity.showHomeDashboard() {
       })
     }
   }
-  links("Bookmarks", items("marks"), "marks")
-  links("Recent", items("history").take(12), "history")
+  col.addView(styledButton("Rename home") {
+    ask("Home title") { if (it.isNotEmpty()) { prefs.edit().putString("home_title", it).apply(); redraw() } }
+  })
+  col.addView(styledButton("+ Add bookmark") {
+    ask("Bookmark address") { if (it.isNotEmpty()) { add("marks", if ("://" in it) it else "https://$it"); redraw() } }
+  })
+  if (on("marks")) links("Bookmarks", items("marks"), "marks")
+  if (on("history") && !tab.private) links("Recent", items("history").take(12), "history")
 
   d.setContentView(ScrollView(this).apply {
     setBackgroundColor(Color.parseColor("#080808")); addView(col)
@@ -349,7 +364,7 @@ fun MainActivity.showErrorPage(message: String, url: String) {
   box.addView(styledButton("Reload") { tab.s.reload() })
   box.addView(styledButton("Home") { showHomeDashboard() })
   box.addView(styledButton("Back") { if (tab.back) tab.s.goBack() })
-  AlertDialog.Builder(this).setView(box).setCancelable(true).show()
+  AlertDialog.Builder(this).setView(box).setCancelable(true).showIcons()
 }
 
 fun MainActivity.mediaDetectMenu() {

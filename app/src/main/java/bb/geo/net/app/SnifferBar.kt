@@ -131,6 +131,6 @@ fun MainActivity.buildDualTopBar(root: LinearLayout) {
   tools.addView(iconBtn(R.drawable.ic_sniffer, "Sniffer") { resourceSnifferMenu() })
   tools.addView(iconBtn(R.drawable.ic_home, "Home") { showHomeDashboard() })
   tools.addView(iconBtn(R.drawable.ic_network, "Network log") { networkLogMenu() })
-  tools.addView(iconBtn(R.drawable.ic_menu, "Menu") { menu() })
+  tools.addView(iconBtn(R.drawable.ic_tools, "Tools menu") { toolsDropdown() })
   root.addView(tools)
 }

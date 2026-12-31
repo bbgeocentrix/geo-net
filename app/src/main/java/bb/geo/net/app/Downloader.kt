@@ -20,6 +20,8 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   var done = 0L
   var mime = "application/octet-stream"
   var uri: Uri? = null
+  var started = System.currentTimeMillis()
+  var finished = 0L
   val parts = mutableListOf<LongArray>() // next byte, end (exclusive)
   @Volatile var busy = false
   val notifyId = (id.toLong() % 100000).toInt()
@@ -54,7 +56,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   }
 
   private fun copy(i: InputStream, f: RandomAccessFile, part: LongArray?) {
-    val b = ByteArray(65536)
+    val b = ByteArray(262144)
     while (state == "running") {
       val n = i.read(b); if (n < 0) break
       f.write(b, 0, n); count(n)
@@ -79,7 +81,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           val total = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull()
           if (c.responseCode == 206 && total != null) {
             size = total
-            val n = if (total > 1_000_000) act.prefs.getInt("conns", 4) else 1
+            val n = if (total > 1_000_000) act.prefs.getInt("conns", 8) else 1
             for (k in 0 until n) parts.add(longArrayOf(total * k / n, total * (k + 1) / n))
           }
           c.disconnect()
@@ -139,7 +141,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
     }
     val u = act.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
     act.contentResolver.openOutputStream(u)!!.use { o -> temp(act).inputStream().use { it.copyTo(o) } }
-    uri = u; temp(act).delete(); state = "done"
+    uri = u; temp(act).delete(); finished = System.currentTimeMillis(); state = "done"
   }
 }
 
@@ -150,7 +152,7 @@ object Downloads {
     val a = JSONArray()
     jobs.forEach { j ->
       a.put(JSONObject().put("url", j.url).put("name", j.name).put("id", j.id).put("state", j.state)
-        .put("size", j.size).put("done", j.done).put("mime", j.mime).put("uri", j.uri?.toString() ?: "")
+        .put("size", j.size).put("done", j.done).put("mime", j.mime).put("started", j.started).put("finished", j.finished).put("uri", j.uri?.toString() ?: "")
         .put("parts", JSONArray(j.parts.map { "${it[0]}:${it[1]}" })))
     }
     act.prefs.edit().putString("downloads", a.toString()).apply()
@@ -165,6 +167,7 @@ object Downloads {
         val j = Job(o.getString("url"), o.getString("name"), o.getString("id"))
         j.state = o.getString("state").let { if (it == "running") "paused" else it }
         j.size = o.getLong("size"); j.done = o.getLong("done"); j.mime = o.getString("mime")
+        j.started = o.optLong("started"); j.finished = o.optLong("finished")
         o.getString("uri").let { if (it.isNotEmpty()) j.uri = Uri.parse(it) }
         val p = o.getJSONArray("parts")
         for (k in 0 until p.length()) j.parts.add(p.getString(k).split(":").map { it.toLong() }.toLongArray())

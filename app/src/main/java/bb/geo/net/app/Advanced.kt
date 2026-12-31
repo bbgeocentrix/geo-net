@@ -39,7 +39,7 @@ fun MainActivity.glassDialog(title: String, view: View? = null, items: Array<Str
     d.window?.setBackgroundDrawable(glassDrawable(36f, PANEL_BG))
     d.window?.decorView?.setPadding(24, 16, 24, 16)
   }
-  d.show()
+  d.showIcons()
   return d
 }
 
@@ -127,7 +127,7 @@ fun MainActivity.hostsMenu() {
       7 -> {
         val s = HostsEngine.blocked.take(30).joinToString("\n")
         AlertDialog.Builder(this).setTitle("Sample").setMessage(s.ifEmpty { "(empty)" })
-          .setPositiveButton("OK", null).show()
+          .setPositiveButton("OK", null).showIcons()
       }
       8 -> { HostsEngine.blocked.clear(); saveHosts(); toast("Hosts cleared") }
       9 -> ask("Paste hosts lines") {
@@ -276,7 +276,7 @@ fun MainActivity.addPasswordDialog() {
         saveCreds(c)
         toast("Saved")
       }
-    }.setNegativeButton("Cancel", null).show()
+    }.setNegativeButton("Cancel", null).showIcons()
 }
 
 fun MainActivity.editPasswordDialog(old: Cred) {
@@ -293,7 +293,7 @@ fun MainActivity.editPasswordDialog(old: Cred) {
       val c = loadCreds().filter { it != old }.toMutableList()
       c.add(Cred(host.text.toString().trim().lowercase(), user.text.toString(), pass.text.toString()))
       saveCreds(c); toast("Updated")
-    }.setNegativeButton("Cancel", null).show()
+    }.setNegativeButton("Cancel", null).showIcons()
 }
 
 fun MainActivity.suggestSavePassword(host: String) {
@@ -303,7 +303,7 @@ fun MainActivity.suggestSavePassword(host: String) {
     .setMessage("Save login for $host?")
     .setPositiveButton("Save") { _, _ -> addPasswordDialog() }
     .setNegativeButton("Never for site") { _, _ -> add("pwd_never", host) }
-    .setNeutralButton("Not now", null).show()
+    .setNeutralButton("Not now", null).showIcons()
 }
 
 fun MainActivity.scriptsKey() = "user_scripts_v1"
@@ -382,7 +382,7 @@ fun MainActivity.editScriptDialog(existing: Pair<String, String>?) {
       val list = loadScripts().filter { existing == null || it != existing }.toMutableList()
       list.add(n to c)
       saveScripts(list); toast("Script saved")
-    }.setNegativeButton("Cancel", null).show()
+    }.setNegativeButton("Cancel", null).showIcons()
 }
 
 fun MainActivity.injectScript(code: String) {

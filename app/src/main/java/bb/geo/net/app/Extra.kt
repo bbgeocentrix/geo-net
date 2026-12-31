@@ -79,7 +79,7 @@ fun MainActivity.longPress(link: String?, src: String?, media: Boolean) {
     items.add("Security options…")
   }
   items.add("More actions…")
-  list(u.take(70), items) { i ->
+  dropdown(items, lpX, lpY) { i ->
     when {
       items.getOrNull(i) == "More actions…" -> moreActions(u, src)
       i == 0 -> newTab(u)
@@ -162,7 +162,7 @@ fun MainActivity.longPress(link: String?, src: String?, media: Boolean) {
 fun MainActivity.share(u: String) =
   startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), "Share"))
 
-fun MainActivity.more() = list("More", listOf(
+fun MainActivity.more() = listWithout("Page extras", setOf(1, 2, 6, 7, 8, 9, 11, 12, 13, 14, 17, 18, 19, 20, 21, 22), listOf(
   "Set homepage", "Find in page", "Translate to Sinhala", "Screenshot",
   "Add to home screen", "Open Downloads folder", "Dark / Light",
   "JavaScript on/off", "App lock on/off", "Secure keyboard",
@@ -256,12 +256,18 @@ fun MainActivity.onSettingsClosed(action: String?) {
   val agent = prefs.getString("ua", "") ?: ""
   tab.s.settings.userAgentOverride = agent.ifEmpty { null }
   applyDataSaver()
+  turbo()
   enforceTabLimit()
   tab.s.reload()
   when (action) {
     "passwords" -> passwordMenu()
     "scripts" -> scriptsMenu()
     "hosts" -> hostsMenu()
+    "morehosts" -> moreHostLists()
+    "siteperms" -> permissionManager()
+    "webext" -> webExtScriptsMenu()
+    "memory" -> memoryMenu()
+    "datasaver" -> dataSaverMenu()
     "bgfix" -> install("https://addons.mozilla.org/firefox/downloads/latest/video-background-play-fix/latest.xpi")
     "fullscreen" -> window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
     "exit_fullscreen" -> window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)

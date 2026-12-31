@@ -35,7 +35,8 @@ class DownloadService : Service() {
       .createNotificationChannel(NotificationChannel("bg", "Background downloads", NotificationManager.IMPORTANCE_LOW))
     val j = jobs.firstOrNull { it.busy }
     val n = build(j?.name ?: "GEO-NET", j?.info ?: "Starting…", j?.percent ?: 0)
-    startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    try { startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
+    catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
     if (wake == null) wake = getSystemService(PowerManager::class.java)
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "geonet:download").apply { acquire(6 * 60 * 60 * 1000L) }
     handler.removeCallbacks(check); handler.postDelayed(check, 1000)

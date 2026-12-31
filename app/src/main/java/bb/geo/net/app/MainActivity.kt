@@ -23,6 +23,7 @@ class MainActivity : Activity() {
   val prefs by lazy { getSharedPreferences("geo", 0) }
   val tabs = mutableListOf<Tab>()
   var cur = 0
+  var lpX = 0; var lpY = 0
   lateinit var view: GeckoView
   lateinit var bar: EditText
   lateinit var prog: ProgressBar
@@ -51,17 +52,22 @@ class MainActivity : Activity() {
     super.onCreate(b)
     restoreUrl = b?.getString("url")
     val first = prefs.getBoolean("first", true)
-    setContentView(TextView(this).apply {
-      text = "GEO-NET\nGEOCENTRIX-LK · BIG BOSS\nv5.0"
-      textSize = 22f; gravity = Gravity.CENTER; setTextColor(neon); setBackgroundColor(bg)
-      setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.logo, 0, 0)
+    val d = resources.displayMetrics.density
+    setContentView(LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.BLACK)
+      addView(ImageView(context).apply { setImageResource(R.drawable.logo) },
+        LinearLayout.LayoutParams((96 * d).toInt(), (96 * d).toInt()))
+      addView(TextView(context).apply {
+        text = "GEO-NET\nGEOCENTRIX-LK · BIG BOSS\nv5.0"
+        textSize = 16f; gravity = Gravity.CENTER; setTextColor(neon); setPadding(0, (16 * d).toInt(), 0, 0)
+      }, LinearLayout.LayoutParams(-1, -2))
     })
     Handler(Looper.getMainLooper()).postDelayed({
       val lock = getSystemService(KeyguardManager::class.java)
         .createConfirmDeviceCredentialIntent("GEO-NET Lock", null)
       if (prefs.getBoolean("lock", false) && lock != null) startActivityForResult(lock, 3)
       else if (first) welcome() else start()
-    }, if (first) 4000L else 1600L)
+    }, 2000L)
   }
 
   fun welcome() {
@@ -119,9 +125,11 @@ class MainActivity : Activity() {
     apply()
     doh(prefs.getString("doh", "") ?: "")
     loadHosts()
+    turbo()
     Notify.ensureChannels(this)
     applyChromeGlass()
     allowExtensionInstalls()
+    videoDetector()
 
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); fitsSystemWindows = true
@@ -166,7 +174,7 @@ class MainActivity : Activity() {
     }
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
-    top.addView(iconBtn(R.drawable.ic_menu, "Menu", { menu() }))
+    top.addView(iconBtn(R.drawable.ic_public, "Page menu", { pageMenu() }))
     root.addView(top)
 
     prog = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -192,7 +200,7 @@ class MainActivity : Activity() {
     bottom.addView(iconBtnWeighted(R.drawable.ic_home, "Home", { showHomeDashboard() }))
     bottom.addView(iconBtnWeighted(R.drawable.ic_history, "History", { saved("history") }))
     bottom.addView(iconBtnWeighted(R.drawable.ic_download, "Downloads", { downloadList() }))
-    bottom.addView(iconBtnWeighted(R.drawable.ic_menu, "Menu", { menu() }))
+    bottom.addView(iconBtnWeighted(R.drawable.ic_menu, "Menu", { browserMenu() }))
     root.addView(bottom)
 
     setContentView(root)
@@ -217,6 +225,7 @@ class MainActivity : Activity() {
     s.progressDelegate = object : GeckoSession.ProgressDelegate {
       override fun onPageStart(session: GeckoSession, url: String) {
         t.url = url
+        if (tabs.getOrNull(cur) == t) foundVideos.clear()
         if (tabs.getOrNull(cur) == t) { bar.setText(url); prog.progress = 10 }
       }
       override fun onProgressChange(session: GeckoSession, p: Int) {
@@ -280,16 +289,18 @@ class MainActivity : Activity() {
       }
     }
     watchMedia(s)
+    s.permissionDelegate = drmPermission()
     s.contentDelegate = object : GeckoSession.ContentDelegate {
       override fun onCrash(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
       override fun onKill(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
       override fun onTitleChange(session: GeckoSession, title: String?) {
         t.title = title ?: ""; refreshTabStrip()
       }
-      override fun onExternalResponse(session: GeckoSession, response: WebResponse) = download(response)
+      override fun onExternalResponse(session: GeckoSession, response: WebResponse) = confirmDownload(response)
       override fun onContextMenu(
         session: GeckoSession, x: Int, y: Int, element: GeckoSession.ContentDelegate.ContextElement
       ) {
+        lpX = x; lpY = y
         longPress(
           element.linkUri, element.srcUri,
           element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO ||
@@ -298,6 +309,7 @@ class MainActivity : Activity() {
         )
       }
       override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+        fullScreenUi(fullScreen)
         bottom.visibility = if (fullScreen) View.GONE else View.VISIBLE
         if (fullScreen) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -314,6 +326,7 @@ class MainActivity : Activity() {
     show(tabs.lastIndex)
     t.s.loadUri(url ?: prefs.getString("home", "about:blank") ?: "about:blank")
     refreshTabStrip()
+    if (url == null && prefs.getString("home", "about:blank") == "about:blank") showHomeDashboard()
   }
 
   fun show(i: Int) {
@@ -380,17 +393,26 @@ class MainActivity : Activity() {
   fun engines() = openSettings("search")
 
   fun list(title: String, items: List<String>, f: (Int) -> Unit) {
-    AlertDialog.Builder(this, android.R.style.Theme_Material_NoActionBar).setTitle(title)
-      .setItems(items.toTypedArray()) { _, i -> f(i) }.setNegativeButton("Back", null).show()
-      .window?.setLayout(-1, -1)
+    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 16) }
+    val d = AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(box) })
+      .setNegativeButton("Back", null).create()
+    items.forEachIndexed { i, label ->
+      box.addView(TextView(this).apply {
+        text = label; textSize = 15f; setTextColor(Color.WHITE); setPadding(40, 32, 40, 32)
+        background = glassDrawable(36f)
+        withIcon()
+        setOnClickListener { d.dismiss(); f(i) }
+      }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
+    }
+    d.showIcons()
+    d.window?.setLayout(-1, -1)
   }
   fun ask(title: String, f: (String) -> Unit) {
     val e = EditText(this).apply {
       setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-      setBackgroundColor(Color.parseColor("#222222"))
     }
     AlertDialog.Builder(this).setTitle(title).setView(e)
-      .setPositiveButton("OK") { _, _ -> f(e.text.toString().trim()) }.show()
+      .setPositiveButton("OK") { _, _ -> f(e.text.toString().trim()) }.showIcons()
   }
   fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
   fun items(k: String) = prefs.getString(k, "")!!.split("\n").filter { it.isNotEmpty() }

@@ -53,7 +53,7 @@ fun MainActivity.allowExtensionInstalls() {
         .setPositiveButton("Install") { _, _ -> answer(true) }
         .setNegativeButton("Cancel") { _, _ -> answer(false) }
         .setOnCancelListener { answer(false) }
-        .show()
+        .showIcons()
       return result
     }
   })

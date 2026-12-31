@@ -46,9 +46,18 @@ class SettingsActivity : Activity() {
       "clear" to "Clear data", "advanced" to "Passwords, scripts and extensions", "about" to "About")
     row("\u2190  ${pages[p] ?: "Settings"}", 22f) { onBackPressed() }
     when (p) {
-      null -> pages.forEach { (k, n) -> row("$n  \u203a", 17f) { show(k) } }
+      null -> {
+        pages.forEach { (k, n) -> row("$n  \u203a", 17f) { show(k) } }
+        head("Protection")
+        listOf("hosts" to "Ad block / Hosts", "morehosts" to "More ad-block lists", "siteperms" to "Site permissions")
+          .forEach { (k, n) -> row("$n  \u203a", 17f) { done(k) } }
+        head("Data and tools")
+        listOf("passwords" to "Passwords", "scripts" to "Scripts", "webext" to "WebExt scripts",
+          "memory" to "Memory", "datasaver" to "Data saver")
+          .forEach { (k, n) -> row("$n  \u203a", 17f) { done(k) } }
+      }
       "general" -> {
-        toggle("JavaScript", "js", true); toggle("Block popups", "blockpop", false)
+        toggle("Turbo loading (blocks trackers and web fonts)", "turbo", false); toggle("JavaScript", "js", true); toggle("Block popups", "blockpop", false)
         keep("home", "Homepage URL"); keep("ua", "Custom user agent (empty = default)")
         row("Set as default browser") { defaultBrowser() }
       }
@@ -103,7 +112,7 @@ class SettingsActivity : Activity() {
       "data" -> {
         toggle("Block images (data saver)", "block_images", false)
         head("Download connections")
-        choose("conns", listOf("1" to "1", "4" to "4", "8" to "8"), 4)
+        choose("conns", listOf("1" to "1", "4" to "4", "8" to "8", "16" to "16"), 8)
         head("Maximum tabs"); choose("max_tabs", listOf("5" to "5", "10" to "10", "20" to "20", "50" to "50"), 20)
         head("History size"); choose("hist_max", listOf("100" to "100", "300" to "300", "1000" to "1000"), 300)
       }
@@ -175,10 +184,12 @@ class SettingsActivity : Activity() {
   private fun row(t: String, size: Float = 16f, f: (View) -> Unit) = col.addView(TextView(this).apply {
     text = t; textSize = size; setTextColor(Color.WHITE); setPadding(0, 30, 0, 30)
     setOnClickListener(f)
+    if (size < 20f) withIcon()
   })
 
   private fun toggle(t: String, key: String, def: Boolean) = col.addView(Switch(this).apply {
     text = t; textSize = 16f; setTextColor(Color.WHITE); setPadding(0, 26, 0, 26)
+    withIcon()
     isChecked = prefs.getBoolean(key, def)
     setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
   })

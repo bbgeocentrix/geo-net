@@ -49,7 +49,7 @@ class PlayerActivity : Activity() {
 
     val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     fun tbtn(t: String, a: () -> Unit) = Button(this).apply {
-      text = t; setOnClickListener { a() }
+      text = t; withIcon(t); setOnClickListener { a() }
     }
     topBar.addView(tbtn("CC") {
       pos = video.currentPosition
@@ -68,20 +68,51 @@ class PlayerActivity : Activity() {
       shield.addView(tbtn("Unlock") { box.removeView(shield) }, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
       box.addView(shield, FrameLayout.LayoutParams(-1, -1))
     })
-    topBar.addView(tbtn("Speed") {
+    val speed = tbtn("Speed") {}
+    speed.setOnClickListener {
       val v = floatArrayOf(0.5f, 1f, 1.25f, 1.5f, 2f)
-      android.app.AlertDialog.Builder(this).setItems(v.map { "${it}x" }.toTypedArray()) { _, i ->
-        player?.let { try { it.playbackParams = it.playbackParams.setSpeed(v[i]) } catch (_: Exception) {} }
-      }.show()
-    })
+      android.widget.PopupMenu(this, speed).apply {
+        v.forEachIndexed { i, x -> menu.add(0, i, i, "${x}x") }
+        setOnMenuItemClickListener { m ->
+          player?.let { try { it.playbackParams = it.playbackParams.setSpeed(v[m.itemId]) } catch (_: Exception) {} }
+          true
+        }
+      }.showIcons(this)
+    }
+    topBar.addView(speed)
     topBar.addView(tbtn("Loop") {
       player?.let { it.isLooping = !it.isLooping; toast(if (it.isLooping) "Loop on" else "Loop off") }
     })
     var muted = false
     topBar.addView(tbtn("Mute") { muted = !muted; val v = if (muted) 0f else 1f; player?.setVolume(v, v) })
-    topBar.addView(tbtn("Rotate") {
-      requestedOrientation = if (resources.configuration.orientation == 1) 6 else 7
-    })
+    val rotate = tbtn("Rotation ▾") {}
+    rotate.setOnClickListener {
+      val modes = listOf("Auto" to -1, "Sensor" to 10, "Portrait" to 7, "Landscape" to 6)
+      android.widget.PopupMenu(this, rotate).apply {
+        modes.forEachIndexed { i, m -> menu.add(0, i, i, m.first) }
+        setOnMenuItemClickListener { requestedOrientation = modes[it.itemId].second; true }
+      }.showIcons(this)
+    }
+    topBar.addView(rotate)
+    val extra = tbtn("More ▾") {}
+    extra.setOnClickListener {
+      android.widget.PopupMenu(this, extra).apply {
+        listOf("Restart video", "Zoom on/off", "Sleep in 15 min", "Sleep in 30 min", "Sleep in 60 min")
+          .forEachIndexed { i, n -> menu.add(0, i, i, n) }
+        setOnMenuItemClickListener {
+          when (it.itemId) {
+            0 -> video.seekTo(0)
+            1 -> { val z = if (video.scaleX > 1f) 1f else 1.33f; video.scaleX = z; video.scaleY = z }
+            else -> {
+              val min = intArrayOf(15, 30, 60)[it.itemId - 2]
+              video.postDelayed({ video.pause() }, min * 60_000L); toast("Pauses in $min min")
+            }
+          }
+          true
+        }
+      }.showIcons(this)
+    }
+    topBar.addView(extra)
     box.addView(HorizontalScrollView(this).apply { addView(topBar) }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
 
     sub.post(tick)
@@ -116,7 +147,10 @@ class PlayerActivity : Activity() {
     val url = intent.getStringExtra("url") ?: return finish()
     source = url
     video.setVideoURI(Uri.parse(url))
-    video.setOnPreparedListener { player = it; video.seekTo(pos); video.start() }
+    video.setOnPreparedListener {
+      player = it; video.seekTo(pos); video.start()
+      if (requestedOrientation == -1 && it.videoWidth > 0) requestedOrientation = if (it.videoWidth > it.videoHeight) 6 else 7
+    }
     video.setOnErrorListener { _, _, _ -> toast("Playback error"); true }
   }
 

@@ -22,7 +22,7 @@ fun MainActivity.downloadList() {
       val card = column().apply { background = glassDrawable() }
       card.addView(TextView(this).apply {
         setTextColor(Color.WHITE)
-        text = "${j.name}\n${j.state} · ${j.done / 1024} KB" + if (j.size > 0) " / ${j.size / 1024} KB · ${j.done * 100 / j.size}%" else ""
+        text = ("${j.name}\n${j.state} · ${j.done / 1024} KB" + if (j.size > 0) " / ${j.size / 1024} KB · ${j.done * 100 / j.size}%" else "") + "\nStarted: ${stamp(j.started)}\nFinished: ${stamp(j.finished)}"
       })
       card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 100; progress = if (j.size > 0) (j.done * 100 / j.size).toInt() else 0

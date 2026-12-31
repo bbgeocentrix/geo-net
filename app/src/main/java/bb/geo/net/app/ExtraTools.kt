@@ -298,7 +298,7 @@ fun MainActivity.editScript(existing: Pair<String, String>?) {
       toast("Saved")
     }
     .setNegativeButton("Cancel", null)
-    .show()
+    .showIcons()
 }
 
 fun MainActivity.injectPresets() {
@@ -328,7 +328,7 @@ fun MainActivity.clearAllData() {
       toast("Cleared")
     }
     .setNegativeButton("Cancel", null)
-    .show()
+    .showIcons()
 }
 
 fun MainActivity.clearCookies() {
@@ -357,7 +357,7 @@ fun MainActivity.clearCurrentSiteData() {
       } catch (e: Exception) { toast("Failed") }
     }
     .setNegativeButton("Cancel", null)
-    .show()
+    .showIcons()
 }
 
 /* ---------- Permissions ---------- */
@@ -418,7 +418,7 @@ fun MainActivity.webviewManageTools() {
       10 -> ask("Find text") { q -> if (q.isNotEmpty()) tab.s.finder.find(q, 0) }
       11 -> AlertDialog.Builder(this).setTitle("Page info")
         .setMessage("Title: ${tab.title}\nURL: ${tab.url}\nPrivate: ${tab.private}")
-        .setPositiveButton("OK", null).show()
+        .setPositiveButton("OK", null).showIcons()
       12 -> toast("Gecko session active · JS=${prefs.getBoolean("js", true)}")
     }
   }
@@ -575,7 +575,7 @@ fun MainActivity.networkDiagnostic() {
         .setTitle("Network diagnostic")
         .setMessage(results.joinToString("\n"))
         .setPositiveButton("OK", null)
-        .show()
+        .showIcons()
     }
   }
 }
