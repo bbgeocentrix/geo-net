@@ -80,6 +80,7 @@ class PlayerActivity : Activity() {
       }.showIcons(this)
     }
     topBar.addView(speed)
+    topBar.addView(tbtn("Download") { downloadPlaying() })
     topBar.addView(tbtn("Loop") {
       player?.let { it.isLooping = !it.isLooping; toast(if (it.isLooping) "Loop on" else "Loop off") }
     })

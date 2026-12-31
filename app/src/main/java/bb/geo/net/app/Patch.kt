@@ -86,7 +86,10 @@ fun MainActivity.browserMenu() = actions(resources.displayMetrics.widthPixels, r
   "Firefox add-ons" to { addonStore() },
   "Settings" to { openSettings() },
   "Restart + clear cache" to { runtime.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL_CACHES).accept { recreate() }; Unit },
-  "Exit app" to { finishAndRemoveTask() }
+  "Exit app" to { saveTabs(); finishAffinity() },
+  "Copy title + link" to { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("link", tab.title + "\n" + tab.url)) },
+  "Open in other app" to { runCatching { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(tab.url)), "Open with")) }; Unit },
+  "Close all tabs" to { closeAllTabs() }
 ))
 
 fun MainActivity.moreHostLists() {

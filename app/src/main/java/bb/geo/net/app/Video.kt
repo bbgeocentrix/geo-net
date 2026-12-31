@@ -82,6 +82,7 @@ class StreamActivity : Activity() {
       screen.resizeMode = if (screen.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT)
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
     }
+    button("Download") { downloadPlaying() }
     button("PiP") { try { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) } catch (_: Exception) {} }
     box.addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
     setContentView(box)

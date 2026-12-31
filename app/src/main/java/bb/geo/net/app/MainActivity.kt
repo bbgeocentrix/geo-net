@@ -14,6 +14,8 @@ import org.mozilla.geckoview.*
 class Tab(val s: GeckoSession, val private: Boolean) {
   var url = ""; var title = ""; var back = false; var fwd = false; var group = ""
   var state: GeckoSession.SessionState? = null
+  var thumb: android.graphics.Bitmap? = null
+  var solo = false // removed from its group by the user
   var hist: GeckoSession.HistoryDelegate.HistoryList? = null
 }
 
@@ -155,7 +157,8 @@ class MainActivity : Activity() {
     root.addView(stripBar)
 
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    bar = EditText(this).apply {
+    bar = AutoCompleteTextView(this).apply {
+      addSuggestions(this)
       hint = "Search or URL"; setSingleLine()
       background = glassDrawable(48f); setPadding(32, 20, 32, 20)
       setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -181,9 +184,11 @@ class MainActivity : Activity() {
       }
     }
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
+    top.addView(iconBtn(R.drawable.ic_search, "Search engine") { engineMenu() })
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
     top.addView(iconBtn(R.drawable.ic_public, "Page menu", { pageMenu() }))
     root.addView(top)
+    root.addView(clipRow())
 
     prog = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
       max = 100; progress = 0
@@ -208,6 +213,7 @@ class MainActivity : Activity() {
     bottom.addView(iconBtnWeighted(R.drawable.ic_home, "Home", { showHomeDashboard() }))
     bottom.addView(iconBtnWeighted(R.drawable.ic_history, "History", { saved("history") }))
     bottom.addView(iconBtnWeighted(R.drawable.ic_download, "Downloads", { downloadList() }))
+    bottom.addView(iconBtnWeighted(R.drawable.ic_tabs, "Tabs", { tabsDialog() }))
     bottom.addView(iconBtnWeighted(R.drawable.ic_menu, "Menu", { browserMenu() }))
     root.addView(bottom)
 
@@ -215,7 +221,10 @@ class MainActivity : Activity() {
     Downloads.load(this)
     applyPlus()
     showLastCrash()
-    if (tabs.isEmpty()) newTab(intent?.dataString ?: restoreUrl) else show(cur)
+    if (tabs.isEmpty()) {
+      val link = intent?.dataString
+      if (restoreTabs()) link?.let { newTab(it) } else newTab(link ?: restoreUrl)
+    } else show(cur)
   }
 
   fun historyNav(back: Boolean): Boolean {
@@ -249,6 +258,7 @@ class MainActivity : Activity() {
           ResourceSniffer.add(t.url)
         }
         refreshTabStrip()
+        if (success && tabs.getOrNull(cur) == t) view.postDelayed({ snapshot(t) }, 800)
         if (success && prefs.getBoolean("auto_script", false) && tabs.getOrNull(cur) == t) {
           try { injectAllScripts() } catch (_: Exception) {}
         }
@@ -355,7 +365,7 @@ class MainActivity : Activity() {
     refreshTabStrip()
   }
 
-  private fun groupOf(t: Tab) = t.group.ifEmpty { Uri.parse(t.url).host?.removePrefix("www.") ?: "" }
+  fun groupOf(t: Tab) = if (t.solo) "" else t.group.ifEmpty { Uri.parse(t.url).host?.removePrefix("www.") ?: "" }
 
   private fun chip(label: String, on: Boolean) = Button(this).apply {
     text = label
@@ -382,22 +392,50 @@ class MainActivity : Activity() {
     }
   }
 
-  private fun addTab(t: Tab) {
-    val b = chip((if (t.private) "[P] " else "") + t.title.ifEmpty { t.url.ifEmpty { "New" } }.take(18), tabs.getOrNull(cur) == t)
-    b.setOnClickListener { show(tabs.indexOf(t)) }
-    b.setOnLongClickListener {
-      val at = IntArray(2); b.getLocationOnScreen(at)
-      dropdown(listOf("Close", "Close others", "Set group", "Copy URL"), at[0], at[1] + b.height) { a ->
-        when (a) {
-          0 -> closeTab(tabs.indexOf(t))
-          1 -> { tabs.filter { it != t }.forEach { it.s.close() }; tabs.clear(); tabs.add(t); show(0) }
-          2 -> ask("Group name") { groups[t] = it; t.group = it; refreshTabStrip() }
+  private fun addTab(t: Tab) { tabRow.addView(tabItem(t, false) {}) }
+
+  /** One tab: preview image, title, then close (or "more" for grouped tabs). */
+  fun tabItem(t: Tab, wide: Boolean, changed: () -> Unit): LinearLayout {
+    val dp = resources.displayMetrics.density
+    fun px(v: Int) = (v * dp).toInt()
+    val g = groupOf(t)
+    val grouped = t.group.isNotEmpty() || (g.isNotEmpty() && tabs.count { groupOf(it) == g } > 1)
+    val tint = Color.HSVToColor(floatArrayOf((g.hashCode() and 0xffff) % 360f, 0.7f, 1f))
+    val row = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+      setPadding(px(6), px(4), px(2), px(4))
+      background = glassDrawable(28f, if (tabs.getOrNull(cur) == t) Color.parseColor("#CC1A3A6E") else GLASS_BG)
+    }
+    if (grouped) row.addView(View(this).apply { setBackgroundColor(tint) }, LinearLayout.LayoutParams(px(5), px(30)).apply { rightMargin = px(5) })
+    row.addView(ImageView(this).apply {
+      if (t.thumb != null) setImageBitmap(t.thumb) else setImageResource(R.drawable.ic_public)
+      scaleType = ImageView.ScaleType.CENTER_CROP
+    }, LinearLayout.LayoutParams(px(if (wide) 56 else 26), px(if (wide) 72 else 30)))
+    row.addView(TextView(this).apply {
+      text = (if (t.private) "[P] " else "") + t.title.ifEmpty { t.url.ifEmpty { "New tab" } }
+      setTextColor(Color.WHITE); maxLines = if (wide) 2 else 1
+      ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(px(8), 0, px(4), 0)
+    }, if (wide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(px(96), -2))
+    val end = TextView(this).apply {
+      text = if (grouped) "⋮" else "✕"; textSize = 18f; gravity = Gravity.CENTER
+      setTextColor(if (grouped) tint else Color.WHITE)
+    }
+    fun menu() = android.widget.PopupMenu(this, end).apply {
+      listOf("Close", "Set group", "Remove from group", "Copy URL").forEachIndexed { i, n -> menu.add(0, i, i, n) }
+      setOnMenuItemClickListener {
+        when (it.itemId) {
+          0 -> { closeTab(tabs.indexOf(t)); changed() }
+          1 -> ask("Group name") { n -> groups[t] = n; t.group = n; t.solo = false; refreshTabStrip(); changed() }
+          2 -> { groups.remove(t); t.group = ""; t.solo = true; refreshTabStrip(); changed() }
           3 -> getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", t.url))
         }
+        true
       }
-      true
-    }
-    tabRow.addView(b)
+    }.show()
+    end.setOnClickListener { if (grouped) menu() else { closeTab(tabs.indexOf(t)); changed() } }
+    row.addView(end, LinearLayout.LayoutParams(px(36), px(36)))
+    row.setOnLongClickListener { menu(); true }
+    return row
   }
 
   fun closeTab(i: Int) {
@@ -517,7 +555,7 @@ class MainActivity : Activity() {
       18 -> settings()
       19 -> more()
       20 -> runtime.storageController.clearData(StorageController.ClearFlags.ALL_CACHES).accept { recreate() }
-      21 -> finishAndRemoveTask()
+      21 -> { saveTabs(); finishAffinity() }
       22 -> tabGroups()
       23 -> menuLayout()
       24 -> extensionManager()
@@ -535,8 +573,8 @@ class MainActivity : Activity() {
     val j = Job(r.uri, name)
     j.mime = r.headers["content-type"] ?: j.mime
     j.size = r.headers["content-length"]?.toLongOrNull() ?: -1L
-    jobs.add(0, j); j.stream(this, body)
-    toast("Downloading $name")
+    j.fixName(); jobs.add(0, j); j.stream(this, body)
+    toast("Downloading ${j.name}")
   }
 
   override fun onNewIntent(i: Intent) {
@@ -544,12 +582,19 @@ class MainActivity : Activity() {
     if (tabs.isNotEmpty()) i.dataString?.let { newTab(it) }
   }
 
+  private var lastBack = 0L
+  override fun onPause() { saveTabs(); super.onPause() }
+
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() {
     when {
       tabs.isNotEmpty() && bottom.visibility == View.GONE -> { tab.s.exitFullScreen(); bottom.visibility = View.VISIBLE; window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
       tabs.isNotEmpty() && tab.back -> tab.s.goBack()
-      else -> super.onBackPressed()
+      else -> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBack <= BACK_GAP_MS) exitDialog() else toast("Press back twice quickly to exit")
+        lastBack = now
+      }
     }
   }
 }
