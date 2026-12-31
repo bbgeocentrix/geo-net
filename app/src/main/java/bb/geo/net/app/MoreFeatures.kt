@@ -373,7 +373,7 @@ fun MainActivity.mediaDetectMenu() {
   }
 }
 
-fun MainActivity.extraToolsMenu() {
+fun MainActivity.moreToolsMenu() {
   list("More tools", listOf(
     "Home dashboard",
     "Network log",

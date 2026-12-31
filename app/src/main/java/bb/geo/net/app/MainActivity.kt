@@ -446,7 +446,7 @@ class MainActivity : Activity() {
       14 -> clearMenu()
       15 -> resourceSnifferMenu()
       16 -> tools()
-      17 -> extraToolsMenu()
+      17 -> moreToolsMenu()
       18 -> settings()
       19 -> more()
       20 -> runtime.storageController.clearData(StorageController.ClearFlags.ALL_CACHES).accept { recreate() }
