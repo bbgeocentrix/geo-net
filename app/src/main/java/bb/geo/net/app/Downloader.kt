@@ -51,6 +51,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   private fun open(range: String?) = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 15000; readTimeout = 30000
     setRequestProperty("Accept-Encoding", "identity")
+    setRequestProperty("User-Agent", "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0")
     if (range != null) setRequestProperty("Range", "bytes=$range")
     if (responseCode >= 400) throw java.io.IOException("HTTP $responseCode")
   }
@@ -106,11 +107,16 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
         if (state == "running") {
           if (parts.any { it[0] < it[1] } || (size > 0 && done < size)) state = "failed" else publish(act)
         }
-      } catch (e: Exception) { if (state == "running") state = "failed" }
+      } catch (e: Throwable) {
+        if (state == "running") state = "failed"
+        act.runOnUiThread { act.toast("Download failed: ${e.message?.take(60)}") }
+      }
       busy = false
       if (state == "cancelled") temp(act).delete()
-      if (state == "done" || state == "failed") Notify.complete(act, notifyId, "$name · ${mb(done)}", state == "done")
-      else act.getSystemService(android.app.NotificationManager::class.java).cancel(notifyId)
+      try {
+        if (state == "done" || state == "failed") Notify.complete(act, notifyId, "$name · ${mb(done)}", state == "done")
+        else act.getSystemService(android.app.NotificationManager::class.java).cancel(notifyId)
+      } catch (_: Throwable) {}
       Downloads.save(act)
       if (state == "running") act.runOnUiThread { start(act) }
     }
@@ -126,11 +132,16 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
       try {
         RandomAccessFile(temp(act), "rw").use { f -> body.use { copy(it, f, null) } }
         if (state == "running") { if (size > 0 && done < size) state = "failed" else publish(act) }
-      } catch (e: Exception) { if (state == "running") state = "failed" }
+      } catch (e: Throwable) {
+        if (state == "running") state = "failed"
+        act.runOnUiThread { act.toast("Download failed: ${e.message?.take(60)}") }
+      }
       busy = false
       if (state == "cancelled") temp(act).delete()
-      if (state == "done" || state == "failed") Notify.complete(act, notifyId, "$name · ${mb(done)}", state == "done")
-      else act.getSystemService(android.app.NotificationManager::class.java).cancel(notifyId)
+      try {
+        if (state == "done" || state == "failed") Notify.complete(act, notifyId, "$name · ${mb(done)}", state == "done")
+        else act.getSystemService(android.app.NotificationManager::class.java).cancel(notifyId)
+      } catch (_: Throwable) {}
       Downloads.save(act)
     }
   }

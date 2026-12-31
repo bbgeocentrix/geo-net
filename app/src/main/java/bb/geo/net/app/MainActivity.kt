@@ -18,12 +18,18 @@ class Tab(val s: GeckoSession, val private: Boolean) {
 }
 
 class MainActivity : Activity() {
-  companion object { var engine: GeckoRuntime? = null }
+  companion object { var engine: GeckoRuntime? = null; var instance: MainActivity? = null }
   val runtime get() = engine ?: GeckoRuntime.create(applicationContext).also { engine = it }
   val prefs by lazy { getSharedPreferences("geo", 0) }
   val tabs = mutableListOf<Tab>()
   var cur = 0
   var lpX = 0; var lpY = 0
+  private val openGroups = mutableSetOf<String>()
+  // Remember where the finger went down so menus open there.
+  override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+    if (e.actionMasked == MotionEvent.ACTION_DOWN) { lpX = e.rawX.toInt(); lpY = e.rawY.toInt() }
+    return super.dispatchTouchEvent(e)
+  }
   lateinit var view: GeckoView
   lateinit var bar: EditText
   lateinit var prog: ProgressBar
@@ -50,6 +56,8 @@ class MainActivity : Activity() {
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
+    instance = this
+    installCrashLog(this)
     restoreUrl = b?.getString("url")
     val first = prefs.getBoolean("first", true)
     val d = resources.displayMetrics.density
@@ -157,7 +165,7 @@ class MainActivity : Activity() {
         val clip = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
         val items = mutableListOf("Paste", "Copy URL", "Share", "Clear", "Search engines", "QR scan", "Voice search")
         if (!clip.isNullOrBlank()) items[0] = "Paste: ${clip.take(40)}"
-        list("Address bar", items) { i ->
+        dropdown(items, lpX, lpY) { i ->
           when (i) {
             0 -> if (!clip.isNullOrBlank()) { setText(clip); setSelection(length()) }
             1 -> getSystemService(ClipboardManager::class.java)
@@ -206,6 +214,7 @@ class MainActivity : Activity() {
     setContentView(root)
     Downloads.load(this)
     applyPlus()
+    showLastCrash()
     if (tabs.isEmpty()) newTab(intent?.dataString ?: restoreUrl) else show(cur)
   }
 
@@ -213,7 +222,7 @@ class MainActivity : Activity() {
     val h = tab.hist ?: run { toast("No history"); return true }
     val ids = if (back) (h.currentIndex - 1 downTo 0).toList() else (h.currentIndex + 1 until h.size).toList()
     if (ids.isEmpty()) toast("No history")
-    else list(if (back) "Back" else "Forward", ids.map { h[it].title.ifEmpty { h[it].uri }.take(60) }) {
+    else dropdown(ids.map { h[it].title.ifEmpty { h[it].uri }.take(60) }, lpX, lpY) {
       tab.s.gotoHistoryIndex(ids[it])
     }
     return true
@@ -279,7 +288,8 @@ class MainActivity : Activity() {
         return GeckoResult.fromValue(AllowOrDeny.ALLOW)
       }
       override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
-        val nt = create(private); nt.s.open(runtime); tabs.add(nt); show(tabs.lastIndex)
+        // GeckoView opens this session itself; opening it here crashes the app.
+        val nt = create(private); tabs.add(nt); showWhenOpen(nt, 0)
         return GeckoResult.fromValue(nt.s)
       }
     }
@@ -300,7 +310,6 @@ class MainActivity : Activity() {
       override fun onContextMenu(
         session: GeckoSession, x: Int, y: Int, element: GeckoSession.ContentDelegate.ContextElement
       ) {
-        lpX = x; lpY = y
         longPress(
           element.linkUri, element.srcUri,
           element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO ||
@@ -316,6 +325,13 @@ class MainActivity : Activity() {
       }
     }
     return t
+  }
+
+  private fun showWhenOpen(t: Tab, tries: Int) {
+    view.postDelayed({
+      val i = tabs.indexOf(t)
+      if (i >= 0) { if (t.s.isOpen) show(i) else if (tries < 30) showWhenOpen(t, tries + 1) }
+    }, 100)
   }
 
   fun newTab(url: String? = null, private: Boolean = false) {
@@ -339,35 +355,49 @@ class MainActivity : Activity() {
     refreshTabStrip()
   }
 
+  private fun groupOf(t: Tab) = t.group.ifEmpty { Uri.parse(t.url).host?.removePrefix("www.") ?: "" }
+
+  private fun chip(label: String, on: Boolean) = Button(this).apply {
+    text = label
+    setTextColor(if (on) Color.WHITE else neon)
+    background = glassDrawable(28f, if (on) Color.parseColor("#CC1A3A6E") else GLASS_BG)
+  }
+
   fun refreshTabStrip() {
     if (!::tabRow.isInitialized) return
     tabRow.removeAllViews()
-    tabs.forEachIndexed { i, t ->
-      val b = Button(this).apply {
-        text = (if (t.private) "[P] " else "") +
-          (t.title.ifEmpty { t.url.ifEmpty { "New" } }).take(18)
-        setTextColor(if (i == cur) Color.WHITE else neon)
-        background = glassDrawable(28f, if (i == cur) Color.parseColor("#CC1A3A6E") else GLASS_BG)
-        setOnClickListener { show(i) }
-        setOnLongClickListener {
-          list("Tab", listOf("Close", "Close others", "Set group", "Copy URL")) { a ->
-            when (a) {
-              0 -> closeTab(i)
-              1 -> {
-                val keep = tabs[i]
-                tabs.filter { it != keep }.forEach { it.s.close() }
-                tabs.clear(); tabs.add(keep); show(0)
-              }
-              2 -> ask("Group name") { groups[t] = it; t.group = it; refreshTabStrip() }
-              3 -> getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("url", t.url))
-            }
-          }
-          true
+    val groupsNow = tabs.groupBy { groupOf(it) }
+    val done = mutableSetOf<String>()
+    tabs.forEach { first ->
+      val g = groupOf(first)
+      val members = groupsNow[g].orEmpty()
+      if (g.isEmpty() || members.size < 2) addTab(first)
+      else if (done.add(g)) {
+        val open = g in openGroups
+        tabRow.addView(chip("${g.take(14)} (${members.size}) ${if (open) "◂" else "▸"}", tabs.getOrNull(cur) in members).apply {
+          setOnClickListener { if (open) openGroups.remove(g) else openGroups.add(g); refreshTabStrip() }
+        })
+        if (open) members.forEach { addTab(it) }
+      }
+    }
+  }
+
+  private fun addTab(t: Tab) {
+    val b = chip((if (t.private) "[P] " else "") + t.title.ifEmpty { t.url.ifEmpty { "New" } }.take(18), tabs.getOrNull(cur) == t)
+    b.setOnClickListener { show(tabs.indexOf(t)) }
+    b.setOnLongClickListener {
+      val at = IntArray(2); b.getLocationOnScreen(at)
+      dropdown(listOf("Close", "Close others", "Set group", "Copy URL"), at[0], at[1] + b.height) { a ->
+        when (a) {
+          0 -> closeTab(tabs.indexOf(t))
+          1 -> { tabs.filter { it != t }.forEach { it.s.close() }; tabs.clear(); tabs.add(t); show(0) }
+          2 -> ask("Group name") { groups[t] = it; t.group = it; refreshTabStrip() }
+          3 -> getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", t.url))
         }
       }
-      tabRow.addView(b)
+      true
     }
+    tabRow.addView(b)
   }
 
   fun closeTab(i: Int) {
@@ -423,7 +453,7 @@ class MainActivity : Activity() {
     val l = items(k)
     if (l.isEmpty()) { toast("Empty"); return }
     list(k, l.map { it.take(60) }) { i ->
-      list("Open", listOf("This tab", "New tab", "Private tab", "Copy", "Share", "Delete")) { a ->
+      dropdown(listOf("This tab", "New tab", "Private tab", "Copy", "Share", "Delete"), lpX, lpY) { a ->
         when (a) {
           0 -> tab.s.loadUri(l[i])
           1 -> newTab(l[i])

@@ -98,6 +98,8 @@ class StreamActivity : Activity() {
     p.setMediaItem(item.build()); p.prepare(); p.play()
   }
 
+  override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) immersive(true) }
+
   override fun onStop() { super.onStop(); player?.pause() }
   override fun onDestroy() { player?.release(); player = null; super.onDestroy() }
 }

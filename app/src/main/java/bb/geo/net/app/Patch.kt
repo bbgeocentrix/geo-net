@@ -72,6 +72,7 @@ fun MainActivity.pageMenu() = actions(resources.displayMetrics.widthPixels, bar.
 fun MainActivity.toolsDropdown() = actions(resources.displayMetrics.widthPixels, bar.bottom + 200, listOf(
   "Resource sniffer" to { resourceSnifferMenu() },
   "Network log" to { networkLogMenu() },
+  "Script store" to { scriptStore() },
   "More tools" to { moreToolsMenu() },
   "Page extras" to { more() },
   "Extra Plus" to { plusMenu() }
@@ -165,6 +166,10 @@ fun MainActivity.fullScreenUi(on: Boolean) {
     hiddenBars.clear()
   }
   requestedOrientation = if (on) 6 else -1
+  root.fitsSystemWindows = !on
+  if (!on) root.setPadding(0, 0, 0, 0)
+  immersive(on)
+  root.requestApplyInsets()
 }
 
 fun menuIcon(label: String): Int? {

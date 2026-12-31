@@ -14,49 +14,7 @@ private fun MainActivity.column() = LinearLayout(this).apply {
 }
 
 fun MainActivity.downloadList() {
-  val box = column()
-  fun draw() {
-    box.removeAllViews()
-    if (jobs.isEmpty()) box.addView(TextView(this).apply { text = "No downloads"; setTextColor(Color.WHITE) })
-    for (j in jobs) {
-      val card = column().apply { background = glassDrawable() }
-      card.addView(TextView(this).apply {
-        setTextColor(Color.WHITE)
-        text = ("${j.name}\n${j.state} · ${j.done / 1024} KB" + if (j.size > 0) " / ${j.size / 1024} KB · ${j.done * 100 / j.size}%" else "") + "\nStarted: ${stamp(j.started)}\nFinished: ${stamp(j.finished)}"
-      })
-      card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-        max = 100; progress = if (j.size > 0) (j.done * 100 / j.size).toInt() else 0
-      })
-      val row = LinearLayout(this)
-      if (j.state != "done") row.addView(styledButton(if (j.state == "running") "Pause" else "Resume") {
-        if (j.state == "running") j.state = "paused" else j.start(this)
-        Downloads.save(this)
-      })
-      row.addView(styledButton(if (j.state == "done") "Remove" else "Cancel") {
-        if (j.state != "done") {
-          j.state = "cancelled"
-          if (!j.busy) j.temp(this).delete()
-        }
-        jobs.remove(j); Downloads.save(this); draw()
-      })
-      val saved = j.uri
-      if (saved != null) {
-        row.addView(styledButton("Open") {
-          try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(saved, j.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-          catch (_: Exception) { toast("No app can open this") }
-        })
-        row.addView(styledButton("Share") {
-          startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(j.mime).putExtra(Intent.EXTRA_STREAM, saved).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
-        })
-      }
-      card.addView(row); box.addView(card)
-    }
-  }
-  val d = glassDialog("Downloads", ScrollView(this).apply { addView(box) })
-  val tick = object : Runnable {
-    override fun run() { if (d.isShowing) { draw(); box.postDelayed(this, 1000) } }
-  }
-  draw(); box.postDelayed(tick, 1000)
+  startActivity(Intent(this, DownloadsActivity::class.java))
 }
 
 fun MainActivity.gridMenu(title: String, names: List<String>, f: (Int) -> Unit) {

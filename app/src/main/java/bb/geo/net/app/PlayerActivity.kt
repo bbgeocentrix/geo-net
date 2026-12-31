@@ -154,6 +154,8 @@ class PlayerActivity : Activity() {
     video.setOnErrorListener { _, _, _ -> toast("Playback error"); true }
   }
 
+  override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) immersive(true) }
+
   override fun onActivityResult(q: Int, res: Int, d: Intent?) {
     super.onActivityResult(q, res, d)
     if (q == 1 && res == RESULT_OK && d?.data != null) {

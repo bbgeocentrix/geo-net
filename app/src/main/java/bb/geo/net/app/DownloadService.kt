@@ -57,7 +57,7 @@ class DownloadService : Service() {
 
   companion object {
     fun keepAlive(c: Context) {
-      try { c.startForegroundService(Intent(c, DownloadService::class.java)) } catch (_: Exception) {}
+      try { c.startService(Intent(c, DownloadService::class.java)) } catch (_: Exception) {}
     }
   }
 }
