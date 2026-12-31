@@ -1,3 +1,7 @@
+GEO-NET v5.0 - v19
+English: download thumbnails and file type icons, built-in viewer, open-with menu, 20 search engines with their own suggestions, more buttons in Customize. Not yet built or tested.
+Sinhala: download thumbnails, built-in viewer, search engines 20, Customize buttons එකතු කළා. තවම build/test කර නැත.
+
 GEO-NET v5.0 - build fix (v18)
 English: fixed duplicate scriptStore and flip functions and the customizeUi type error. Not yet built or tested.
 Sinhala: duplicate function errors සහ type error හැදුවා. තවම build/test කර නැත.
