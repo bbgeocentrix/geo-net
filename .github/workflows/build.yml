@@ -20,14 +20,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
-          gradle assembleDebug --continue 2>&1 | tee build.log || {
+          gradle assembleRelease --continue 2>&1 | tee build.log || {
             grep '^e:' build.log | sed 's/^/::error::/'
             exit 1
           }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: build-log, path: build.log }
-      - run: cp app/build/outputs/apk/debug/app-debug.apk GEO-NET-arm64.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk GEO-NET-arm64.apk
       - name: Check arm64 ABI
         run: for a in arm64-v8a; do unzip -l GEO-NET-arm64.apk | grep -q "lib/$a/" || { echo "Missing $a"; exit 1; }; done
       - uses: softprops/action-gh-release@v2
