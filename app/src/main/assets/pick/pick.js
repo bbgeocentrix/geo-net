@@ -37,7 +37,7 @@
   const start = () => {
     stop();
     panel = document.createElement("div");
-    panel.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;background:#101820;padding:8px";
+    panel.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;background:#101820;padding:8px";
     const button = (text, fn) => {
       const b = document.createElement("button");
       b.textContent = text;
