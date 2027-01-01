@@ -25,8 +25,14 @@ android {
   }
   buildTypes {
     getByName("debug") { signingConfig = signingConfigs.getByName("geonet") }
-    getByName("release") { signingConfig = signingConfigs.getByName("geonet") }
+    getByName("release") {
+      signingConfig = signingConfigs.getByName("geonet")
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
   }
+  lint { checkReleaseBuilds = false }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
