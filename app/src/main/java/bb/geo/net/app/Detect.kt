@@ -44,7 +44,9 @@ private fun MainActivity.fileActions(f: PageFile) {
 }
 
 /** The button on the left of the address bar. */
-fun MainActivity.detectMenu() {
+fun MainActivity.detectMenu() = mediaSheet()
+
+private fun MainActivity.oldDetectMenu() {
   val files = foundFiles.toList()
   val direct = files.filter { it.kind != "stream" }
   val auto = prefs.getBoolean("auto_dl", false)

@@ -11,8 +11,8 @@ class Act(val name: String, val icon: Int, val hold: (() -> Unit)? = null, val r
 fun MainActivity.actions(): List<Act> = listOf(
   Act("Block element", R.drawable.ic_x_block_element) { pickerCommand("pick") },
   Act("Unblock elements", R.drawable.ic_x_unblock) { pickerCommand("reset") },
-  Act("Back", R.drawable.ic_back, { historyNav(true) }) { tab.s.goBack() },
-  Act("Forward", R.drawable.ic_forward, { historyNav(false) }) { tab.s.goForward() },
+  Act("Back", R.drawable.ic_back, { historySheet(true) }) { tab.s.goBack() },
+  Act("Forward", R.drawable.ic_forward, { historySheet(false) }) { tab.s.goForward() },
   Act("Bookmarks", R.drawable.ic_bookmark) { saved("marks") },
   Act("Home", R.drawable.ic_home) { goHome() },
   Act("History", R.drawable.ic_history) { saved("history") },
@@ -22,7 +22,7 @@ fun MainActivity.actions(): List<Act> = listOf(
   Act("Reload", R.drawable.ic_refresh) { tab.s.reload() },
   Act("Share", R.drawable.ic_share) { share(tab.url) },
   Act("Add bookmark", R.drawable.ic_star) { if (tab.url.isNotEmpty()) { add("marks", tab.url); toast("Saved") } },
-  Act("Download media", R.drawable.ic_download) { downloadMedia() },
+  Act("Download media", R.drawable.ic_download) { mediaSheet() },
   Act("Extension store", R.drawable.ic_x_store) { extensionStore() },
   Act("Extension manager", R.drawable.ic_x_modules) { extensionManager() },
   Act("Block common ads", R.drawable.ic_x_no_ads) { blockCommonAds() },
@@ -50,7 +50,7 @@ fun MainActivity.actions(): List<Act> = listOf(
   Act("Exit", R.drawable.ic_exit) { exitDialog() }
 )
 
-val barDefault = listOf("Back", "Forward", "Bookmarks", "Home", "History", "Mini menu")
+val barDefault = listOf("Back", "Forward", "Bookmarks", "Home", "Downloads", "History", "Mini menu")
 val miniDefault = listOf("New tab", "Private tab", "Add bookmark", "Download media",
   "Extension store", "Extension manager", "Block common ads", "Tools", "Extras")
 
@@ -60,12 +60,14 @@ fun MainActivity.order(key: String, def: List<String>) =
 fun MainActivity.bottomBar(): LinearLayout {
   val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
   val all = actions()
-  (order("bar_order", barDefault) + "Mini menu").distinct().forEach { n ->
+  (order("bar_order", barDefault) + "Downloads" + "Mini menu").distinct().forEach { n ->
     val a = all.find { it.name == n } ?: return@forEach
     val b = iconBtn(a.icon, a.name) { a.run() }
     a.hold?.let { h -> b.setOnLongClickListener { h(); true } }
     row.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
   }
+  row.gravity = android.view.Gravity.CENTER
+  bottomRow = row
   return row
 }
 

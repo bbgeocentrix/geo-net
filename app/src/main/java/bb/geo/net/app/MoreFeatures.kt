@@ -274,7 +274,8 @@ fun MainActivity.showHomeDashboard() {
     imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
     setOnEditorActionListener { v, _, _ -> open(v.text.toString()); true }
   }
-  if (on("search")) col.addView(search)
+  engineEnds(search) { open(it) }
+  if (on("search")) { col.addView(search); col.addView(homeSearchExtras(search) { open(it) }) }
   col.addView(styledButton("Customize home") {
     val keys = arrayOf("search", "shortcuts", "marks", "history")
     val checked = BooleanArray(keys.size) { on(keys[it]) }
@@ -312,7 +313,8 @@ fun MainActivity.showHomeDashboard() {
     })
   }
   place(siteTile("Add", null).apply {
-    setOnClickListener { shortcutDialog("", "") { n, u -> store(shortcuts + "$n\t$u"); redraw() } }
+    setOnClickListener { if (!prefs.contains("shortcuts")) store(shortcuts)
+    saveDialog("shortcuts") { redraw() } }
   })
   if (on("shortcuts")) col.addView(grid)
 
@@ -333,10 +335,19 @@ fun MainActivity.showHomeDashboard() {
   col.addView(styledButton("Rename home") {
     ask("Home title") { if (it.isNotEmpty()) { prefs.edit().putString("home_title", it).apply(); redraw() } }
   })
-  col.addView(styledButton("Add bookmark") {
-    ask("Bookmark address") { if (it.isNotEmpty()) { add("marks", if ("://" in it) it else "https://$it"); redraw() } }
-  })
-  if (on("marks")) links("Bookmarks", items("marks"), "marks")
+  col.addView(styledButton("Add bookmark") { saveDialog("marks") { redraw() } })
+  if (on("marks")) {
+    col.addView(label("Bookmarks", 18f, NEON))
+    val marks = GridLayout(this).apply { columnCount = 4 }
+    items("marks").forEach { u ->
+      val t = prefs.getString("title_$u", null) ?: Uri.parse(u).host ?: u
+      marks.addView(siteTile(t, u).apply {
+        setOnClickListener { open(u) }
+        setOnLongClickListener { menuFor(t, u) { prefs.edit().putString("marks", (items("marks") - u).joinToString("\n")).apply() }; true }
+      }, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
+    }
+    col.addView(marks)
+  }
   if (on("history") && !tab.private) links("Recent", items("history").take(12), "history")
 
   d.setContentView(ScrollView(this).apply {

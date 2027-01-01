@@ -18,8 +18,16 @@ private fun MainActivity.copy(u: String) {
 private fun host(u: String) = Uri.parse(u).host?.removePrefix("www.")
 
 /** Domain name while browsing, full URL while typing. */
+private var activeSession: org.mozilla.geckoview.GeckoSession? = null
+
 fun MainActivity.showAddress() {
   if (tabs.isEmpty()) return
+  // Extensions only see a tab as active when Gecko is told which one it is.
+  if (activeSession !== tab.s && tab.s.isOpen) {
+    activeSession?.let { if (it.isOpen) runtime.webExtensionController.setTabActive(it, false) }
+    runtime.webExtensionController.setTabActive(tab.s, true)
+    activeSession = tab.s
+  }
   val u = tab.url
   val blank = u.startsWith("about:")
   bar.setText(if (blank) "" else if (bar.hasFocus()) u else host(u) ?: u)
@@ -44,6 +52,7 @@ fun MainActivity.buildSearchPanel(): View {
   add("Copy URL", R.drawable.ic_copy) { copy(tab.url) }
   add("Paste", R.drawable.ic_download) { bar.setText(clip()); bar.setSelection(bar.length()) }
   add("Paste & go", R.drawable.ic_forward) { go(clip()) }
+  engineEnds(bar) { if (it.isNotBlank()) go(it) }
   panel.addView(current); panel.addView(buttons); panel.addView(list)
 
   bar.setOnFocusChangeListener { _, on ->
