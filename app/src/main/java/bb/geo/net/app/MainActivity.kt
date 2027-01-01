@@ -423,31 +423,70 @@ class MainActivity : Activity() {
 
   fun show(i: Int) {
     if (i !in tabs.indices) return
-    cur = i
-    revive(tab)
-    view.releaseSession()
-    // Throttle hidden tabs to save CPU and battery.
-    tabs.forEach { if (it !== tab && it.s.isOpen) it.s.setActive(false) }
-    view.setSession(tab.s)
-    tab.s.setActive(true)
-    tabs.forEach { if (it !== tab && it.s.isOpen) it.s.setFocused(false) }
-    view.requestFocus()
-    tab.s.setFocused(true)
-    syncProgress(tab.load)
-    showAddress()
-    refreshTabStrip()
-    // Switching tabs: blank page shows home; real URL hides it
-    val u = tab.url.trim()
-    if (u.isEmpty() || u == "about:blank" || u.startsWith("about:blank")) maybeShowHome()
-    else hideHomeOverlay()
+    try {
+      cur = i
+      val t = tabs[i]
+      revive(t)
+      // Ensure session is open before attaching to GeckoView (crash fix)
+      if (!t.s.isOpen) {
+        try { t.s.open(runtime) } catch (_: Exception) {}
+        if (t.url.isNotEmpty()) try { t.s.loadUri(t.url) } catch (_: Exception) {}
+      }
+      try { view.releaseSession() } catch (_: Exception) {}
+      // Throttle hidden tabs to save CPU and battery.
+      tabs.forEach { other ->
+        if (other !== t && other.s.isOpen) {
+          try { other.s.setActive(false) } catch (_: Exception) {}
+        }
+      }
+      try {
+        if (t.s.isOpen) view.setSession(t.s)
+      } catch (_: Exception) {
+        // Session not ready — retry shortly
+        view.postDelayed({ if (tabs.getOrNull(cur) === t && t.s.isOpen) {
+          try { view.setSession(t.s) } catch (_: Exception) {}
+        } }, 80)
+      }
+      try { t.s.setActive(true) } catch (_: Exception) {}
+      tabs.forEach { other ->
+        if (other !== t && other.s.isOpen) {
+          try { other.s.setFocused(false) } catch (_: Exception) {}
+        }
+      }
+      try { view.requestFocus(); t.s.setFocused(true) } catch (_: Exception) {}
+      syncProgress(t.load)
+      showAddress()
+      refreshTabStrip()
+      val u = t.url.trim()
+      if (u.isEmpty() || u == "about:blank" || u.startsWith("about:blank")) maybeShowHome()
+      else hideHomeOverlay()
+    } catch (_: Exception) {
+      // Never crash the UI on tab switch
+    }
   }
 
-  fun groupOf(t: Tab) = if (t.solo) "" else t.group.ifEmpty { Uri.parse(t.url).host?.removePrefix("www.") ?: "" }
+  fun groupOf(t: Tab): String {
+    if (t.solo) return ""
+    if (t.group.isNotEmpty()) return t.group
+    val u = t.url.trim()
+    if (u.isEmpty() || u.startsWith("about:")) return ""
+    return try {
+      Uri.parse(u).host?.removePrefix("www.") ?: ""
+    } catch (_: Exception) { "" }
+  }
 
+  /** Same style + size for tab groups and individual tabs. */
   private fun chip(label: String, on: Boolean) = Button(this).apply {
     text = label
+    textSize = 12f
+    isAllCaps = false
     setTextColor(if (on) Color.WHITE else neon)
     background = glassDrawable(28f, if (on) Color.parseColor("#CC1A3A6E") else GLASS_BG)
+    val dp = resources.displayMetrics.density
+    val padH = (10 * dp).toInt()
+    val padV = (6 * dp).toInt()
+    setPadding(padH, padV, padH, padV)
+    minimumHeight = (36 * dp).toInt()
   }
 
   private val stripUpdate = Runnable { buildTabStrip() }
@@ -460,68 +499,122 @@ class MainActivity : Activity() {
   }
 
   private fun buildTabStrip() {
+    if (!::tabRow.isInitialized) return
     tabRow.removeAllViews()
-    val groupsNow = tabs.groupBy { groupOf(it) }
+    val snapshot = tabs.toList()
+    val groupsNow = snapshot.groupBy { groupOf(it) }
     val done = mutableSetOf<String>()
-    tabs.forEach { first ->
+    snapshot.forEach { first ->
       val g = groupOf(first)
       val members = groupsNow[g].orEmpty()
       if (g.isEmpty() || members.size < 2) addTab(first)
       else if (done.add(g)) {
         val open = g in openGroups
-        tabRow.addView(chip("${g.take(14)} (${members.size})", tabs.getOrNull(cur) in members).apply {
+        val active = tabs.getOrNull(cur) in members
+        tabRow.addView(chip("${g.take(14)} (${members.size})", active).apply {
           setCompoundDrawablesWithIntrinsicBounds(0, 0, if (open) R.drawable.ic_back else R.drawable.ic_forward, 0)
-          setOnClickListener { if (open) openGroups.remove(g) else openGroups.add(g); refreshTabStrip() }
+          setOnClickListener {
+            if (open) openGroups.remove(g) else openGroups.add(g)
+            refreshTabStrip()
+          }
+          // Long-press group chip → switch to first tab in group
+          setOnLongClickListener {
+            val idx = tabs.indexOf(members.firstOrNull())
+            if (idx >= 0) show(idx)
+            true
+          }
         })
         if (open) members.forEach { addTab(it) }
       }
     }
   }
 
-  private fun addTab(t: Tab) { tabRow.addView(tabItem(t, false) {}) }
+  private fun addTab(t: Tab) {
+    tabRow.addView(tabItem(t, false) {})
+  }
 
-  /** One tab: preview image, title, then close (or "more" for grouped tabs). */
+  /** One tab: same glass chip style and size as tab groups. */
   fun tabItem(t: Tab, wide: Boolean, changed: () -> Unit): LinearLayout {
     val dp = resources.displayMetrics.density
     fun px(v: Int) = (v * dp).toInt()
     val g = groupOf(t)
     val grouped = t.group.isNotEmpty() || (g.isNotEmpty() && tabs.count { groupOf(it) == g } > 1)
-    val tint = Color.HSVToColor(floatArrayOf((g.hashCode() and 0xffff) % 360f, 0.7f, 1f))
+    val tint = if (g.isNotEmpty())
+      Color.HSVToColor(floatArrayOf((g.hashCode() and 0xffff) % 360f, 0.7f, 1f))
+    else neon
+    val selected = tabs.getOrNull(cur) === t
     val row = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-      setPadding(px(if (wide) 6 else 4), px(if (wide) 4 else 0), px(2), px(if (wide) 4 else 0))
-      background = glassDrawable(if (wide) 28f else 0f, if (tabs.getOrNull(cur) == t) Color.parseColor("#CC1A3A6E") else GLASS_BG)
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      // Same radius + padding as group chips
+      setPadding(px(if (wide) 10 else 8), px(if (wide) 8 else 6), px(if (wide) 6 else 4), px(if (wide) 8 else 6))
+      background = glassDrawable(28f, if (selected) Color.parseColor("#CC1A3A6E") else GLASS_BG)
+      minimumHeight = px(36)
     }
-    if (grouped) row.addView(View(this).apply { setBackgroundColor(tint) }, LinearLayout.LayoutParams(px(5), px(30)).apply { rightMargin = px(5) })
+    if (grouped) {
+      row.addView(View(this).apply { setBackgroundColor(tint) },
+        LinearLayout.LayoutParams(px(4), px(22)).apply { rightMargin = px(6) })
+    }
+    val host = try {
+      if (t.url.isEmpty() || t.url.startsWith("about:")) "" else Uri.parse(t.url).host.orEmpty()
+    } catch (_: Exception) { "" }
     row.addView(ImageView(this).apply {
-      val icon = siteIcons[Uri.parse(t.url).host.orEmpty()]
-      if (icon != null) setImageBitmap(icon) else { setImageResource(R.drawable.ic_public); loadIcon(t) }
+      val icon = if (host.isNotEmpty()) siteIcons[host] else null
+      if (icon != null) setImageBitmap(icon) else {
+        setImageResource(R.drawable.ic_public)
+        if (host.isNotEmpty()) loadIcon(t)
+      }
       scaleType = ImageView.ScaleType.FIT_CENTER
-    }, LinearLayout.LayoutParams(px(if (wide) 36 else 20), px(if (wide) 36 else 20)))
+    }, LinearLayout.LayoutParams(px(if (wide) 32 else 20), px(if (wide) 32 else 20)))
     row.addView(TextView(this).apply {
       text = (if (t.private) "[P] " else "") + t.title.ifEmpty { t.url.ifEmpty { "New tab" } }
-      setTextColor(Color.WHITE); maxLines = if (wide) 2 else 1
-      ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(px(8), 0, px(4), 0)
-    }, if (wide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(px(96), -2))
+      setTextColor(if (selected) Color.WHITE else Color.LTGRAY)
+      textSize = 12f
+      maxLines = if (wide) 2 else 1
+      ellipsize = android.text.TextUtils.TruncateAt.END
+      setPadding(px(6), 0, px(4), 0)
+    }, if (wide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(px(100), -2))
     val end = ImageView(this).apply {
       setImageResource(if (grouped) R.drawable.ic_more else R.drawable.ic_close)
       if (grouped) rotation = 90f
       setColorFilter(if (grouped) tint else Color.WHITE)
-      setPadding(px(8), px(8), px(8), px(8))
+      setPadding(px(6), px(6), px(6), px(6))
     }
-    fun menu() = tabMenu(t, end, changed)
-    end.setOnClickListener { if (grouped) menu() else { closeTab(tabs.indexOf(t)); changed() } }
-    row.addView(end, LinearLayout.LayoutParams(px(36), px(36)))
-    row.setOnClickListener { show(tabs.indexOf(t)); changed() }
+    fun menu() = try { tabMenu(t, end, changed) } catch (_: Exception) {}
+    end.setOnClickListener {
+      val idx = tabs.indexOf(t)
+      if (grouped) menu()
+      else if (idx >= 0) { closeTab(idx); changed() }
+    }
+    row.addView(end, LinearLayout.LayoutParams(px(32), px(32)))
+    row.setOnClickListener {
+      val idx = tabs.indexOf(t)
+      if (idx >= 0) {
+        show(idx)
+        changed()
+      }
+    }
     row.setOnLongClickListener { menu(); true }
     return row
   }
 
   fun closeTab(i: Int) {
     if (i !in tabs.indices) return
-    view.releaseSession()
-    tabs.removeAt(i).s.close()
-    if (tabs.isEmpty()) newTab() else show(minOf(i, tabs.lastIndex))
+    try {
+      val closing = tabs[i]
+      if (tabs.getOrNull(cur) === closing) {
+        try { view.releaseSession() } catch (_: Exception) {}
+      }
+      try { closing.s.close() } catch (_: Exception) {}
+      tabs.removeAt(i)
+      if (tabs.isEmpty()) newTab()
+      else {
+        val next = minOf(i, tabs.lastIndex).coerceAtLeast(0)
+        show(next)
+      }
+    } catch (_: Exception) {
+      if (tabs.isEmpty()) try { newTab() } catch (_: Exception) {}
+    }
   }
 
   fun go(q: String) {
