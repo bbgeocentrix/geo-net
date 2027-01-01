@@ -47,7 +47,7 @@ fun MainActivity.restoreTabs(): Boolean {
 fun MainActivity.exitDialog() {
   AlertDialog.Builder(this).setTitle("Exit GEO-NET?")
     .setPositiveButton("Exit") { _, _ -> saveTabs(); finishAffinity() }
-    .setNegativeButton("Cancel", null).show()
+    .setNegativeButton("Cancel", null).showBottom()
 }
 
 fun MainActivity.closeAllTabs() {
@@ -85,7 +85,7 @@ private fun MainActivity.showTabList() {
     (row as? LinearLayout)?.addView(icon, 0, LinearLayout.LayoutParams(size, size))
     box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
   }
-  d.show()
+  d.show(); d.toBottom()
 }
 
 /** Replaces a missing or ".bin" extension using the MIME type or the file's first bytes. */

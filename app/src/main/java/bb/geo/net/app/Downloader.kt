@@ -61,7 +61,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   }
 
   private fun copy(i: InputStream, f: RandomAccessFile, part: LongArray?) {
-    val b = ByteArray(262144)
+    val b = ByteArray(if (parts.size > 100) 16384 else 262144)
     while (state == "running") {
       val n = i.read(b); if (n < 0) break
       f.write(b, 0, n); count(n)
@@ -102,7 +102,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           if (c.responseCode == 206 && total != null) {
             size = total
             // Boost uses many small pieces, so fast connections keep taking more work.
-            val n = if (boost) (total / 1_000_000L).toInt().coerceIn(1, 64) else 1
+            val n = if (boost) (total / 262_144L).toInt().coerceIn(1, minOf(1000, 2 * act.prefs.getInt("conns", CONNS_DEFAULT))) else 1
             for (k in 0 until n) parts.add(longArrayOf(total * k / n, total * (k + 1) / n))
           } else if (boost) act.runOnUiThread { act.toast("This server does not allow boost. Using one connection.") }
           c.disconnect()
@@ -114,7 +114,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           RandomAccessFile(temp(act), "rw").use { f -> f.setLength(0); c.inputStream.use { copy(it, f, null) } }
         } else {
           val queue = java.util.concurrent.ConcurrentLinkedQueue(parts.filter { it[0] < it[1] })
-          val workers = if (boost) minOf(maxOf(16, act.prefs.getInt("conns", 16)), queue.size) else 1
+          val workers = if (boost) minOf(act.prefs.getInt("conns", CONNS_DEFAULT), queue.size).coerceAtLeast(1) else 1
           live = workers
           (1..workers).map {
             thread {
@@ -136,7 +136,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
         }
       }
       busy = false
-      if (state == "cancelled") temp(act).delete()
+      if (state == "cancelled" || state == "removed") temp(act).delete()
       try {
         if (state == "done" || state == "failed") Notify.complete(act, notifyId, "$name · ${mb(done)}", state == "done")
         else act.getSystemService(android.app.NotificationManager::class.java).cancel(notifyId)

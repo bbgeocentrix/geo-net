@@ -120,7 +120,7 @@ class SettingsActivity : Activity() {
       "data" -> {
         toggle("Block images (data saver)", "block_images", false)
         head("Download connections")
-        choose("conns", listOf("1" to "1", "4" to "4", "8" to "8", "16" to "16"), 8)
+        choose("conns", CONNS.map { "$it" to "$it" }, CONNS_DEFAULT)
         head("Maximum tabs"); choose("max_tabs", listOf("5" to "5", "10" to "10", "20" to "20", "50" to "50"), 20)
         head("History size"); choose("hist_max", listOf("100" to "100", "300" to "300", "1000" to "1000"), 300)
       }

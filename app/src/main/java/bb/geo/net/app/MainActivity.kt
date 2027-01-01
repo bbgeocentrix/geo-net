@@ -514,7 +514,7 @@ class MainActivity : Activity() {
 
   fun engines() = openSettings("search")
 
-  fun list(title: String, items: List<String>, decorate: ((Int, TextView) -> Unit)? = null, f: (Int) -> Unit) {
+  fun list(title: String, items: List<String>, decorate: ((Int, TextView) -> Unit)? = null, onLong: ((Int) -> Unit)? = null, f: (Int) -> Unit) {
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 16) }
     val d = AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(box) })
       .setNegativeButton("Back", null).create()
@@ -525,6 +525,7 @@ class MainActivity : Activity() {
         withIcon()
         decorate?.invoke(i, this)
         setOnClickListener { d.dismiss(); f(i) }
+        if (onLong != null) setOnLongClickListener { d.dismiss(); onLong(i); true }
       }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
     d.show()
@@ -545,7 +546,24 @@ class MainActivity : Activity() {
   fun saved(k: String) {
     val l = items(k)
     if (l.isEmpty()) { toast("Empty"); return }
-    list(k, l.map { (titleOf(it)?.let { t -> "$t\n" } ?: "") + it.take(60) }, { i, row -> siteIcon(row, l[i]) }) { i ->
+    list(k, l.map { (titleOf(it)?.let { t -> "$t\n" } ?: "") + it.take(60) }, { i, row -> siteIcon(row, l[i]) }, onLong = { first ->
+      fun store(x: List<String>) { prefs.edit().putString(k, x.joinToString("\n")).apply(); saved(k) }
+      fun select() = pickMany("Select to delete", l.map { titleOf(it) ?: it.take(60) }, first) { s ->
+        store(l.filterIndexed { n, _ -> n !in s })
+      }
+      fun move(to: Int) = store(l.toMutableList().apply { add(to.coerceIn(0, l.lastIndex), removeAt(first)) })
+      if (k != "marks") select()
+      else list("Bookmark", listOf("Move up", "Move down", "Move to top", "Move to bottom", "Edit address", "Select to delete")) { a ->
+        when (a) {
+          0 -> move(first - 1)
+          1 -> move(first + 1)
+          2 -> move(0)
+          3 -> move(l.lastIndex)
+          4 -> ask("New address") { u -> if (u.isNotEmpty()) store(l.mapIndexed { n, old -> if (n == first) u else old }) }
+          else -> select()
+        }
+      }
+    }) { i ->
       dropdown(listOf("This tab", "New tab", "Private tab", "Copy", "Share", "Delete"), lpX, lpY) { a ->
         when (a) {
           0 -> tab.s.loadUri(l[i])

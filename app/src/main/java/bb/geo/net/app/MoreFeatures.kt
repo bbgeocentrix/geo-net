@@ -299,13 +299,15 @@ fun MainActivity.showHomeDashboard() {
     place(siteTile(name, url).apply {
       setOnClickListener { open(url) }
       setOnLongClickListener {
-        list(name, listOf("Open", "New tab", "Edit title and address", "Change image", "Remove")) {
+        list(name, listOf("Open", "New tab", "Edit title and address", "Change image", "Remove", "Select to delete")) {
           when (it) {
             0 -> open(url)
             1 -> { d.dismiss(); newTab(url) }
             2 -> shortcutDialog(name, url) { n, u -> store(shortcuts.map { s -> if (s == line) "$n\t$u" else s }); redraw() }
             3 -> { d.dismiss(); pickShortcutImage(url) }
             4 -> { store(shortcuts - line); redraw() }
+            5 -> pickMany("Delete shortcuts", shortcuts.map { s -> s.substringBefore("\t") }, shortcuts.indexOf(line)) { x ->
+              store(shortcuts.filterIndexed { n, _ -> n !in x }); redraw() }
           }
         }
         true

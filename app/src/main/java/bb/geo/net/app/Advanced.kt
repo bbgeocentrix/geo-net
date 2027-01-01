@@ -39,7 +39,7 @@ fun MainActivity.glassDialog(title: String, view: View? = null, items: Array<Str
     d.window?.setBackgroundDrawable(glassDrawable(36f, PANEL_BG))
     d.window?.decorView?.setPadding(24, 16, 24, 16)
   }
-  d.show()
+  d.show(); d.toBottom()
   d.iconButtons()
   return d
 }
@@ -149,6 +149,7 @@ fun MainActivity.saveHosts() {
 
 fun MainActivity.loadHosts() {
   HostsEngine.enabled = prefs.getBoolean("hosts_on", true)
+  window.decorView.postDelayed({ autoUpdate() }, 15000)
   val raw = prefs.getString("hosts_data", "") ?: ""
   if (raw.isNotEmpty()) {
     HostsEngine.blocked.clear()

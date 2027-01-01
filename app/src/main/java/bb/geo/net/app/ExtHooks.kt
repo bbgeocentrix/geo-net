@@ -36,7 +36,7 @@ fun MainActivity.hookExtension(ext: WebExtension) {
       s.open(runtime)
       val v = GeckoView(this@hookExtension).apply { setSession(s); minimumHeight = 1200 }
       AlertDialog.Builder(this@hookExtension).setView(v)
-        .setOnDismissListener { v.releaseSession(); s.close() }.show()
+        .setOnDismissListener { v.releaseSession(); s.close() }.showBottom()
       return GeckoResult.fromValue(s)
     }
   })

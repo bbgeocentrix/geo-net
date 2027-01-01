@@ -113,7 +113,7 @@ fun MainActivity.blockCommonAds() {
 
 fun MainActivity.tabMenu(t: Tab, anchor: View, changed: () -> Unit) {
   val names = listOf("Reload", "Duplicate", "Bookmark", "Copy URL", "Share",
-    "Set group", "Remove from group", "Close", "Close other tabs")
+    "Set group", "Remove from group", "Close", "Close other tabs", "Select tabs")
   PopupMenu(this, anchor).apply {
     names.forEachIndexed { i, n -> menu.add(0, i, i, n) }
     setOnMenuItemClickListener {
@@ -127,6 +127,7 @@ fun MainActivity.tabMenu(t: Tab, anchor: View, changed: () -> Unit) {
         5 -> ask("Group name") { n -> groups[t] = n; t.group = n; t.solo = false; refreshTabStrip(); changed() }
         6 -> { groups.remove(t); t.group = ""; t.solo = true; refreshTabStrip() }
         7 -> closeTab(tabs.indexOf(t))
+        9 -> pickTabs(t)
         8 -> {
           show(tabs.indexOf(t))
           tabs.filter { o -> o !== t }.forEach { o -> closeTab(tabs.indexOf(o)) }

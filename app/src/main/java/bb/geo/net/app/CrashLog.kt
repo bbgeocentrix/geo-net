@@ -27,5 +27,5 @@ fun MainActivity.showLastCrash() {
     .setPositiveButton("Copy log") { _, _ ->
       getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("crash", log))
     }
-    .setNegativeButton("Close", null).show()
+    .setNegativeButton("Close", null).showBottom()
 }

@@ -97,9 +97,9 @@ fun MainActivity.injector() = list("Injector", listOf("Run JavaScript", "Add CSS
 }
 
 fun MainActivity.boost() = list("Split download", listOf(
-  "Connections (now ${prefs.getInt("conns", 8)})", "Split files larger than ${prefs.getInt("split_mb", 1)} MB"
+  "Connections (now ${prefs.getInt("conns", CONNS_DEFAULT)})", "Split files larger than ${prefs.getInt("split_mb", 1)} MB"
 )) { i ->
-  val v = if (i == 0) listOf(1, 2, 4, 8, 16, 24, 32) else listOf(1, 5, 20, 100)
+  val v = if (i == 0) CONNS else listOf(1, 5, 20, 100)
   list("Choose", v.map { "$it" }) { prefs.edit().putInt(if (i == 0) "conns" else "split_mb", v[it]).apply() }
 }
 

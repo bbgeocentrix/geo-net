@@ -103,5 +103,5 @@ fun MainActivity.siteInfo() {
     .setMessage((if (tab.secure) "Secure connection" else "Not verified as secure") + "\n\n${tab.title}\n$u")
     .setPositiveButton("Copy URL") { _, _ -> copy(u) }
     .setNeutralButton("Clear site data") { _, _ -> clearCurrentSiteData() }
-    .setNegativeButton("Close", null).show()
+    .setNegativeButton("Close", null).showBottom()
 }

@@ -77,7 +77,7 @@ class PlayerActivity : Activity() {
             5 -> video.postDelayed({ video.pause() }, 30 * 60000L)
           }
         } catch (_: IllegalStateException) {}
-      }.show()
+      }.showBottom()
     })
     topBar.addView(tbtn("Lock") {
       val shield = FrameLayout(this).apply { isClickable = true }

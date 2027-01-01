@@ -37,8 +37,8 @@ fun errorPage(uri: String?, e: WebRequestError): String {
   val url = TextUtils.htmlEncode(uri ?: "")
   val button = if (uri?.startsWith("http") == true) "<a href=\"$url\">&#8635; Reload</a>" else ""
   val page = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>$title</title>" +
-    "<style>body{background:#080808;color:#eee;font-family:sans-serif;padding:32px}h2,li::marker{color:#2F8CFF}small{word-break:break-all;color:#888}" +
-    "a{display:block;text-align:center;background:#2F8CFF;color:#000;padding:14px;border-radius:24px;text-decoration:none}</style>" +
+    "<style>body{background:#080808;color:#eee;font-family:sans-serif;padding:32px 32px 120px}h2,li::marker{color:#2F8CFF}small{word-break:break-all;color:#888}" +
+    "a{position:fixed;left:24px;right:24px;bottom:24px;display:block;text-align:center;background:#2F8CFF;color:#000;padding:14px;border-radius:24px;text-decoration:none}</style>" +
     "<h2>$title</h2><small>$url<br>Error ${e.category}/${e.code}</small><h3>How to fix</h3><ol>" +
     fix.joinToString("") { "<li>$it</li>" } + "</ol>$button"
   return "data:text/html;charset=utf-8," + android.net.Uri.encode(page)

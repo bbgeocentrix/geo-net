@@ -84,20 +84,12 @@ class DownloadsActivity : Activity() {
         if (j.boost) setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_x_rocket, 0) },
         LinearLayout.LayoutParams(0, -2, 1f))
       card.addView(row)
-      if (j.state != "done") card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-        max = 100; progress = j.percent.toInt(); isIndeterminate = j.size <= 0 && j.state == "running"
-        if (j.boost) {
-          // Colours rotate with time while boosting.
-          val all = intArrayOf(0xFF2F8CFF.toInt(), 0xFF00E5A0.toInt(), 0xFFFFC400.toInt(), 0xFFFF4D8D.toInt())
-          val turn = (System.currentTimeMillis() / 1000 % all.size).toInt()
-          val colors = IntArray(all.size) { all[(it + turn) % all.size] }
-          progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
-            android.graphics.drawable.ColorDrawable(0x33FFFFFF),
-            android.graphics.drawable.ClipDrawable(android.graphics.drawable.GradientDrawable(
-              android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors), android.view.Gravity.START, 1)))
-            .apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
-        }
-      }, LinearLayout.LayoutParams(-1, -2))
+      if (j.state != "done" && j.state != "removed") card.addView(SegBar(this, j),
+        LinearLayout.LayoutParams(-1, (6 * resources.displayMetrics.density).toInt()).apply { topMargin = 16 })
+      card.setOnLongClickListener {
+        pickMany("Select downloads", items.map { it.name }, i) { s -> removeDialog(items.filterIndexed { k, _ -> k in s }) }
+        true
+      }
       box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
   }
@@ -105,9 +97,17 @@ class DownloadsActivity : Activity() {
   private fun openMenu(j: Job) {
     val uri = j.uri
     if (uri == null) {
-      AlertDialog.Builder(this).setTitle(j.name).setItems(arrayOf("Details", "Remove")) { _, i ->
-        if (i == 0) details(j) else remove(j)
-      }.show()
+      val names = mutableListOf("Details", "Remove")
+      if (j.state == "running") names.add(0, "Pause")
+      else if (j.state == "paused" || j.state == "failed") names.add(0, "Resume")
+      AlertDialog.Builder(this).setTitle(j.name).setItems(names.toTypedArray()) { _, i ->
+        when (names[i]) {
+          "Pause" -> toggle(j, false)
+          "Resume" -> toggle(j, true)
+          "Details" -> details(j)
+          else -> removeDialog(listOf(j))
+        }
+      }.showBottom()
       return
     }
     val kind = fileKind(j.name, j.mime)
@@ -123,14 +123,39 @@ class DownloadsActivity : Activity() {
         "Share" -> send(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
         "Details" -> details(j)
-        else -> remove(j)
+        else -> removeDialog(listOf(j))
       }
-    }.show()
+    }.showBottom()
   }
 
-  private fun remove(j: Job) {
-    if (j.state != "done") { j.state = "cancelled"; if (!j.busy) j.temp(this).delete() }
-    jobs.remove(j); MainActivity.instance?.let { Downloads.save(it) }; shown = ""; draw()
+  private fun toggle(j: Job, resume: Boolean) {
+    val main = MainActivity.instance ?: return Toast.makeText(this, "Open the browser first", Toast.LENGTH_SHORT).show()
+    if (resume) j.start(main) else j.state = "paused"
+    Downloads.save(main); shown = ""; draw()
+  }
+
+  private fun removeDialog(list: List<Job>) {
+    if (list.isEmpty()) return
+    AlertDialog.Builder(this).setTitle("Remove ${list.size} item(s)")
+      .setItems(arrayOf("Remove record", "Remove file", "Remove file + record")) { _, i ->
+        list.forEach { remove(it, record = i != 1, file = i != 0) }
+        MainActivity.instance?.let { Downloads.save(it) }; shown = ""; draw()
+      }.showBottom()
+  }
+
+  private fun remove(j: Job, record: Boolean, file: Boolean) {
+    if (j.state != "done" && j.state != "removed") {
+      // A partial download cannot continue once removed.
+      j.state = if (record) "cancelled" else "removed"
+      if (!j.busy) j.temp(this).delete()
+    } else if (file) {
+      val u = j.uri
+      if (u != null && runCatching { contentResolver.delete(u, null, null) }.getOrDefault(0) == 0) {
+        Toast.makeText(this, "Could not delete ${j.name}", Toast.LENGTH_SHORT).show(); return
+      }
+      j.uri = null; j.state = "removed"
+    }
+    if (record) jobs.remove(j)
   }
 
   private fun details(j: Job) {
@@ -150,7 +175,7 @@ class DownloadsActivity : Activity() {
         if (saved != null) send(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(j.mime)
           .putExtra(Intent.EXTRA_STREAM, saved).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
       }.create()
-    d.show()
+    d.show(); d.toBottom()
   }
 
   private fun send(i: Intent) {

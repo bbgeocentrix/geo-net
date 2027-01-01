@@ -309,8 +309,8 @@ fun MainActivity.injectPresets() {
 
 fun MainActivity.downloadManagerUi() = downloadList()
 fun MainActivity.openSystemDownloads() = downloadList()
-fun MainActivity.downloadBoostSettings() = list("Connections per file", listOf("1", "4", "8")) {
-  prefs.edit().putInt("conns", intArrayOf(1, 4, 8)[it]).apply()
+fun MainActivity.downloadBoostSettings() = list("Connections per file", CONNS.map { "$it" }) {
+  prefs.edit().putInt("conns", CONNS[it]).apply()
 }
 fun MainActivity.startBoostedDownload(url: String, suggestedName: String? = null) = managed(url, suggestedName)
 

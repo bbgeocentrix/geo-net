@@ -40,7 +40,7 @@ fun MainActivity.dropdown(
   val screen = resources.displayMetrics
   val w = (190 * dp).toInt()
   // Stay below the press point; scroll when space is short.
-  val below = maxOf(screen.heightPixels - y, (180 * dp).toInt())
+  val below = if (y > screen.heightPixels * 2 / 3) screen.heightPixels / 2 else maxOf(screen.heightPixels - y, (180 * dp).toInt())
   val h = minOf((items.size * 44 * dp).toInt(), (screen.heightPixels * maxPart).toInt(), below)
   val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
   val pop = PopupWindow(ScrollView(this).apply { addView(box) }, w, h, true)
@@ -110,11 +110,13 @@ fun MainActivity.mainMenu(anchor: android.view.View) {
     "Copy title + link" to { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("link", tab.title + "\n" + tab.url)) },
     "Open in other app" to { runCatching { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(tab.url)), "Open with")) }; Unit },
     "Close all tabs" to { closeAllTabs() },
+    "Select extensions" to { selectExtensions() },
+    "Update hosts + extensions" to { autoUpdate(true) },
     "Restart + clear cache" to { runtime.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL_CACHES).accept { recreate() }; Unit },
     "Exit app" to { saveTabs(); finishAffinity() }
   )
   val at = IntArray(2); anchor.getLocationOnScreen(at)
-  dropdown(all.map { it.first }, resources.displayMetrics.widthPixels, at[1] + anchor.height, maxPart = 0.8f) { all[it].second() }
+  dropdown(all.map { it.first }, resources.displayMetrics.widthPixels, at[1] + anchor.height, maxPart = 0.5f) { all[it].second() }
 }
 
 fun MainActivity.moreHostLists() {
@@ -156,13 +158,17 @@ fun MainActivity.addonStore(query: String = "", page: Int = 1) {
       val more = !o.isNull("next")
       runOnUiThread {
         if (isFinishing) return@runOnUiThread
-        val names = listOf("Search add-ons…") + found.map { "${it.first}\n${it.third} users · tap to install" } +
+        val names = listOf("Search add-ons…") + found.map { "${it.first}\n${it.third} users · tap to install · hold to select" } +
           if (more) listOf("Next page") else emptyList()
         list("Firefox add-ons · page $page", names, { i, row ->
           val link = found.getOrNull(i - 1)?.let { pics[it.second] }
           if (!link.isNullOrEmpty()) iconPool.execute {
             runCatching { java.net.URL(link).openStream().use { android.graphics.BitmapFactory.decodeStream(it) } }
               .getOrNull()?.let { bmp -> runOnUiThread { row.leftIcon(bmp) } }
+          }
+        }, onLong = { i ->
+          if (i in 1..found.size) pickMany("Install add-ons", found.map { it.first }, i - 1, "Install") { s ->
+            installAll(s.map { found[it].second })
           }
         }) { i ->
           when {
@@ -299,7 +305,7 @@ fun android.app.AlertDialog.iconButtons() {
   for (w in intArrayOf(-1, -2, -3)) getButton(w)?.let { if (it.text.isNotEmpty()) it.withIcon() }
 }
 
-fun android.app.AlertDialog.Builder.showIcons(): android.app.AlertDialog = show().also { it.iconButtons() }
+fun android.app.AlertDialog.Builder.showIcons(): android.app.AlertDialog = show().also { it.iconButtons(); it.toBottom() }
 
 fun android.widget.PopupMenu.showIcons(c: android.content.Context) {
   for (i in 0 until menu.size()) {
