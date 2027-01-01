@@ -13,7 +13,8 @@ fun MainActivity.hookExtensions() {
 }
 
 fun MainActivity.hookExtension(ext: WebExtension) {
-  if (ext.id == "vid@geo.net") return
+  if (ext.id == "vid@geo.net" || ext.id == "pick@geo.net") return
+  extensionDownloads(ext)
   ext.setTabDelegate(object : WebExtension.TabDelegate {
     override fun onNewTab(source: WebExtension, details: WebExtension.CreateTabDetails): GeckoResult<GeckoSession>? {
       val t = create(false); tabs.add(t); showWhenOpen(t, 0)
@@ -28,6 +29,10 @@ fun MainActivity.hookExtension(ext: WebExtension) {
     override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action) = popup()
     private fun popup(): GeckoResult<GeckoSession> {
       val s = GeckoSession()
+      s.contentDelegate = object : GeckoSession.ContentDelegate {
+        override fun onExternalResponse(session: GeckoSession, response: org.mozilla.geckoview.WebResponse) = confirmDownload(response)
+      }
+      s.promptDelegate = sitePrompts()
       s.open(runtime)
       val v = GeckoView(this@hookExtension).apply { setSession(s); minimumHeight = 1200 }
       AlertDialog.Builder(this@hookExtension).setView(v)

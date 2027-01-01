@@ -21,7 +21,14 @@ class Tab(val s: GeckoSession, val private: Boolean) {
 
 class MainActivity : Activity() {
   companion object { var engine: GeckoRuntime? = null; var instance: MainActivity? = null }
-  val runtime get() = engine ?: GeckoRuntime.create(applicationContext, org.mozilla.geckoview.GeckoRuntimeSettings.Builder().extensionsWebAPIEnabled(true).build()).also { engine = it }
+  val runtime get() = engine ?: GeckoRuntime.create(applicationContext, org.mozilla.geckoview.GeckoRuntimeSettings.Builder().extensionsWebAPIEnabled(true).configFilePath(engineConfig()).build()).also { engine = it }
+  /** Turns on website folder pickers; also clears old upload copies. */
+  private fun engineConfig(): String {
+    java.io.File(cacheDir, "uploads").deleteRecursively()
+    val f = java.io.File(filesDir, "geckoview-config.yaml")
+    f.writeText("prefs:\n  dom.webkitBlink.dirPicker.enabled: true\n")
+    return f.absolutePath
+  }
   val prefs by lazy { getSharedPreferences("geo", 0) }
   val tabs = mutableListOf<Tab>()
   var siteBtn: ImageButton? = null
@@ -155,6 +162,8 @@ class MainActivity : Activity() {
     applyChromeGlass()
     allowExtensionInstalls()
     hookExtensions()
+    hookLogins()
+    loadPicker()
     siteNotifications()
     videoDetector()
 
@@ -206,8 +215,11 @@ class MainActivity : Activity() {
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(iconBtn(R.drawable.ic_search, "Search engine") { engineMenu() })
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
+    top.addView(iconBtn(R.drawable.ic_puzzle, "Extensions") { extensionDropdown() })
+    top.addView(iconBtn(R.drawable.ic_passkey, "Passkeys and passwords") { passkeyMenu() })
     lateinit var more: ImageButton
     more = iconBtn(R.drawable.ic_more, "Menu") { mainMenu(more) }
+    more.rotation = 90f
     top.addView(more)
     arrangeTop(top)
     root.addView(top)
@@ -215,7 +227,7 @@ class MainActivity : Activity() {
     root.addView(buildSearchPanel())
 
     prog = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-      max = 100; progress = 0
+      max = 1000; progress = 0; visibility = View.INVISIBLE
       progressDrawable?.setColorFilter(neon, android.graphics.PorterDuff.Mode.SRC_IN)
     }
     root.addView(prog, LinearLayout.LayoutParams(-1, 8))
@@ -251,13 +263,13 @@ class MainActivity : Activity() {
       override fun onPageStart(session: GeckoSession, url: String) {
         t.url = url; t.secure = false
         if (tabs.getOrNull(cur) == t) { foundVideos.clear(); clearFoundFiles() }
-        if (tabs.getOrNull(cur) == t) { showAddress(); prog.progress = 10 }
+        if (tabs.getOrNull(cur) == t) { showAddress(); progressTo(0) }
       }
       override fun onProgressChange(session: GeckoSession, p: Int) {
-        if (tabs.getOrNull(cur) == t) prog.progress = p
+        if (tabs.getOrNull(cur) == t) progressTo(p)
       }
       override fun onPageStop(session: GeckoSession, success: Boolean) {
-        if (tabs.getOrNull(cur) == t) prog.progress = 0
+        if (tabs.getOrNull(cur) == t) progressDone(success)
         if (t.url.isNotEmpty() && !t.url.startsWith("about:")) {
           val save = if (private) prefs.getBoolean("incog_hist", false) else true
           if (save) add("history", t.url)
@@ -293,16 +305,24 @@ class MainActivity : Activity() {
       ): GeckoResult<AllowOrDeny> {
         val target = request.uri ?: ""
         ResourceSniffer.add(target)
-        if (HostsEngine.isBlocked(target)) {
-          runOnUiThread { toast("Blocked by hosts") }
+        if (isAdOrBlocked(target)) {
+          runOnUiThread { toast("Blocked ad or listed site") }
           return GeckoResult.fromValue(AllowOrDeny.DENY)
         }
         return GeckoResult.fromValue(AllowOrDeny.ALLOW)
       }
+      override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String> =
+        GeckoResult.fromValue(errorPage(uri, error))
       override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
-        // GeckoView opens this session itself; opening it here crashes the app.
-        val nt = create(private); tabs.add(nt); showWhenOpen(nt, 0)
-        return GeckoResult.fromValue(nt.s)
+        val result = GeckoResult<GeckoSession>()
+        askNewWindow(t.url, uri) { ok ->
+          if (ok) {
+            // GeckoView opens this session itself; opening it here crashes the app.
+            val nt = create(private); tabs.add(nt); showWhenOpen(nt, 0)
+            result.complete(nt.s)
+          } else result.complete(null)
+        }
+        return result
       }
     }
     s.historyDelegate = object : GeckoSession.HistoryDelegate {
@@ -311,6 +331,7 @@ class MainActivity : Activity() {
       }
     }
     watchMedia(s)
+    attachPicker(s)
     s.permissionDelegate = sitePermissions()
     s.promptDelegate = sitePrompts()
     s.contentDelegate = object : GeckoSession.ContentDelegate {
@@ -546,7 +567,7 @@ class MainActivity : Activity() {
       4 -> install("https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi")
       5 -> ask("https link to .xpi") { if (it.startsWith("https://")) install(it) }
       6 -> runtime.webExtensionController.list().accept { l ->
-        val x = l.orEmpty()
+        val x = l.orEmpty().filter { it.id != "pick@geo.net" }
         if (x.isEmpty()) toast("No extensions")
         else list("Remove", x.map { it.metaData.name ?: it.id }) {
           runtime.webExtensionController.uninstall(x[it])

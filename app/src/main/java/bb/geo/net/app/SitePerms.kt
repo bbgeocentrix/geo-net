@@ -134,6 +134,16 @@ fun MainActivity.sitePrompts() = object : PromptDelegate {
     if (hidden) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
   }
 
+  override fun onLoginSave(
+    session: GeckoSession, request: PromptDelegate.AutocompleteRequest<org.mozilla.geckoview.Autocomplete.LoginSaveOption>
+  ): GeckoResult<PromptDelegate.PromptResponse> {
+    val result = GeckoResult<PromptDelegate.PromptResponse>()
+    val option = request.options.firstOrNull()
+    if (option == null || session.settings.usePrivateMode) result.complete(request.dismiss())
+    else askSaveLogin(option.value) { ok -> result.complete(if (ok) request.confirm(option) else request.dismiss()) }
+    return result
+  }
+
   override fun onChoicePrompt(
     session: GeckoSession, prompt: PromptDelegate.ChoicePrompt
   ): GeckoResult<PromptDelegate.PromptResponse>? {
@@ -251,38 +261,51 @@ fun MainActivity.sitePrompts() = object : PromptDelegate {
   ): GeckoResult<PromptDelegate.PromptResponse>? {
     val result = GeckoResult<PromptDelegate.PromptResponse>()
     val many = prompt.type == PromptDelegate.FilePrompt.Type.MULTIPLE
-    val types = prompt.mimeTypes.orEmpty().filter { '/' in it }
-    val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
-      .setType(types.singleOrNull() ?: "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many)
-    if (types.size > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+    val folder = prompt.type == PromptDelegate.FilePrompt.Type.FOLDER
+    val all = prompt.mimeTypes.orEmpty()
+    // Extension filters such as .pdf cannot be mapped reliably, so show every file then.
+    val types = if (all.all { '/' in it }) all.toList() else emptyList()
+    val pick = if (folder) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else
+      Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+        .setType(types.singleOrNull() ?: "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many)
+    if (!folder && types.size > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
     filePick?.invoke(null)
     filePick = { data ->
       filePick = null
       val clip = data?.clipData
       val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri }
         else listOfNotNull(data?.data)
-      result.complete(
-        if (uris.isEmpty()) prompt.dismiss()
-        else if (many) prompt.confirm(this@sitePrompts, uris.toTypedArray())
-        else prompt.confirm(this@sitePrompts, uris[0]))
+      if (uris.isEmpty()) result.complete(prompt.dismiss())
+      else {
+        toast("Preparing upload...")
+        Thread {
+          val local = try { uris.map { if (folder) localFolder(it) else localFile(it) } } catch (_: Exception) { null }
+          runOnUiThread {
+            if (local == null) { toast("Could not read the selection"); result.complete(prompt.dismiss()) }
+            else result.complete(
+              if (many) prompt.confirm(this@sitePrompts, local.toTypedArray())
+              else prompt.confirm(this@sitePrompts, local[0]))
+          }
+        }.start()
+      }
     }
     try { startActivityForResult(pick, REQ_SITE_FILE) }
     catch (_: Exception) { toast("No file picker"); filePick?.invoke(null) }
     return result
   }
 
+  override fun onFolderUploadPrompt(
+    session: GeckoSession, prompt: PromptDelegate.FolderUploadPrompt
+  ): GeckoResult<PromptDelegate.PromptResponse>? = show(prompt) { b, reply ->
+    b.setTitle("Upload folder?").setMessage("All files in \"${prompt.directoryName}\" will be shared with this site.")
+      .setPositiveButton("Upload") { _, _ -> reply(prompt.confirm(AllowOrDeny.ALLOW)) }
+      .setNegativeButton("Cancel") { _, _ -> reply(prompt.confirm(AllowOrDeny.DENY)) }
+  }
+
+  // Let the request through: onNewSession shows the bottom Cancel / New tab dialog.
   override fun onPopupPrompt(
     session: GeckoSession, prompt: PromptDelegate.PopupPrompt
-  ): GeckoResult<PromptDelegate.PromptResponse>? {
-    val host = tabs.firstOrNull { it.s === session }?.let { Uri.parse(it.url).host }
-    if (host != null && host in items("popups"))
-      return GeckoResult.fromValue(prompt.confirm(AllowOrDeny.ALLOW))
-    val result = GeckoResult<PromptDelegate.PromptResponse>()
-    decide("popup", prompt.targetUri ?: "") { ok ->
-      result.complete(prompt.confirm(if (ok) AllowOrDeny.ALLOW else AllowOrDeny.DENY))
-    }
-    return result
-  }
+  ): GeckoResult<PromptDelegate.PromptResponse>? = GeckoResult.fromValue(prompt.confirm(AllowOrDeny.ALLOW))
 
   override fun onBeforeUnloadPrompt(
     session: GeckoSession, prompt: PromptDelegate.BeforeUnloadPrompt

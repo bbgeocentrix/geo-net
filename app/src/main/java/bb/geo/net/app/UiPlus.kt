@@ -85,7 +85,7 @@ fun MainActivity.tabGroups() {
 
 fun MainActivity.extensionManager() {
   runtime.webExtensionController.list().accept { l ->
-    val x = l.orEmpty()
+    val x = l.orEmpty().filter { it.id != "pick@geo.net" }
     if (x.isEmpty()) toast("No extensions")
     else list("Extensions", x.map { (it.metaData.name ?: it.id) + if (it.metaData.enabled) " (on)" else " (off)" }) { i ->
       val e = x[i]

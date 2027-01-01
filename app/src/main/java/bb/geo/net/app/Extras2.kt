@@ -156,10 +156,26 @@ fun MainActivity.arrangeTop(top: LinearLayout) {
     .associateBy { it.contentDescription?.toString() ?: "Address" }
   top.removeAllViews()
   val extra = actions()
-  (order("top_order", topNames) + "Address" + "Menu").distinct().forEach { n ->
+  val names = (order("top_order", topNames) + "Address" + "Menu").distinct().toMutableList()
+  names.removeAll(listOf("Extensions", "Passkeys and passwords"))
+  val at = names.indexOf("Reload").let { if (it < 0) names.indexOf("Menu") else it + 1 }
+  names.addAll(at, listOf("Extensions", "Passkeys and passwords"))
+  names.forEach { n ->
     val v = views[n] ?: extra.find { it.name == n }?.let { a -> iconBtn(a.icon, a.name) { a.run() } }
     v?.let { top.addView(it) }
+    if (n == "Extensions") {
+      val row = LinearLayout(this)
+      pinRow = row
+      val max = (80 * resources.displayMetrics.density).toInt()
+      val scroll = object : android.widget.HorizontalScrollView(this) {
+        override fun onMeasure(w: Int, h: Int) =
+          super.onMeasure(android.view.View.MeasureSpec.makeMeasureSpec(max, android.view.View.MeasureSpec.AT_MOST), h)
+      }
+      scroll.addView(row)
+      top.addView(scroll, LinearLayout.LayoutParams(-2, -2))
+    }
   }
+  drawPins()
 }
 
 fun MainActivity.customizeUi(): Unit = list("Customize", listOf("Top bar", "Bottom bar", "Mini menu",

@@ -199,6 +199,7 @@ fun MainActivity.fullScreenUi(on: Boolean) {
 }
 
 fun menuIcon(label: String): Int? {
+  exactIcon(label)?.let { return it }
   val l = label.lowercase()
   return when {
     l in setOf("ok", "allow", "done") -> R.drawable.ic_check

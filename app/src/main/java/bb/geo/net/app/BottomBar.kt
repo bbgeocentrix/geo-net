@@ -9,6 +9,8 @@ import android.widget.PopupMenu
 class Act(val name: String, val icon: Int, val hold: (() -> Unit)? = null, val run: () -> Unit)
 
 fun MainActivity.actions(): List<Act> = listOf(
+  Act("Block element", R.drawable.ic_x_block_element) { pickerCommand("pick") },
+  Act("Unblock elements", R.drawable.ic_x_unblock) { pickerCommand("reset") },
   Act("Back", R.drawable.ic_back, { historyNav(true) }) { tab.s.goBack() },
   Act("Forward", R.drawable.ic_forward, { historyNav(false) }) { tab.s.goForward() },
   Act("Bookmarks", R.drawable.ic_bookmark) { saved("marks") },
@@ -21,15 +23,15 @@ fun MainActivity.actions(): List<Act> = listOf(
   Act("Share", R.drawable.ic_share) { share(tab.url) },
   Act("Add bookmark", R.drawable.ic_star) { if (tab.url.isNotEmpty()) { add("marks", tab.url); toast("Saved") } },
   Act("Download media", R.drawable.ic_download) { downloadMedia() },
-  Act("Extension store", R.drawable.ic_extension) { extensionStore() },
-  Act("Extension manager", R.drawable.ic_extension) { extensionManager() },
-  Act("Block common ads", R.drawable.ic_shield) { blockCommonAds() },
+  Act("Extension store", R.drawable.ic_x_store) { extensionStore() },
+  Act("Extension manager", R.drawable.ic_x_modules) { extensionManager() },
+  Act("Block common ads", R.drawable.ic_x_no_ads) { blockCommonAds() },
   Act("Tools", R.drawable.ic_tools) { tools() },
-  Act("Extras", R.drawable.ic_plus) { extrasMenu() },
+  Act("Extras", R.drawable.ic_x_sparkle) { extrasMenu() },
   Act("Downloads", R.drawable.ic_folder) { downloadList() },
   Act("Settings", R.drawable.ic_settings) { settings() },
   Act("Tabs", R.drawable.ic_tabs) { tabsDialog() },
-  Act("Close tab", R.drawable.ic_close) { closeTab(cur) },
+  Act("Close tab", R.drawable.ic_x_tab_close) { closeTab(cur) },
   Act("Find in page", R.drawable.ic_find) { ask("Find text") { if (it.isNotEmpty()) tab.s.finder.find(it, 0) } },
   Act("Translate", R.drawable.ic_translate) { tab.s.loadUri("https://translate.google.com/translate?sl=auto&tl=si&u=" + android.net.Uri.encode(tab.url)) },
   Act("QR scan", R.drawable.ic_qr) { toolsQr() },
@@ -37,14 +39,14 @@ fun MainActivity.actions(): List<Act> = listOf(
   Act("Search engines", R.drawable.ic_search) { engineMenu() },
   Act("Copy URL", R.drawable.ic_copy) { copyText(tab.url) },
   Act("Site info", R.drawable.ic_info) { siteInfo() },
-  Act("Page tools", R.drawable.ic_tools) { pageTools() },
+  Act("Page tools", R.drawable.ic_x_wrench) { pageTools() },
   Act("Play page video", R.drawable.ic_play) { playPageVideo() },
   Act("Resource sniffer", R.drawable.ic_sniffer) { resourceSnifferMenu() },
   Act("Scripts", R.drawable.ic_code) { scriptsMenu() },
   Act("Passwords", R.drawable.ic_key) { passwordMenu() },
   Act("Ad block", R.drawable.ic_shield) { hostsMenu() },
   Act("Clear data", R.drawable.ic_delete) { clearMenu() },
-  Act("Home page", R.drawable.ic_home) { showHomeDashboard() },
+  Act("Home page", R.drawable.ic_x_dashboard) { showHomeDashboard() },
   Act("Exit", R.drawable.ic_exit) { exitDialog() }
 )
 
@@ -74,7 +76,7 @@ fun MainActivity.goHome() {
 }
 
 fun MainActivity.miniMenu() {
-  val names = order("mini_order", miniDefault) + "Customize"
+  val names = (order("mini_order", miniDefault) + "Block element" + "Unblock elements" + "Customize").distinct()
   dropdown(names, lpX, lpY) { i ->
     if (i == names.lastIndex) customizeUi() else actions().find { it.name == names[i] }?.run?.invoke()
   }
