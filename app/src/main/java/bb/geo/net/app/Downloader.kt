@@ -183,6 +183,8 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   }
 
   private fun publish(act: MainActivity) {
+    if ('.' !in name) android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime.substringBefore(';').trim())
+      ?.let { name = "$name.$it" }
     fixName(temp(act).inputStream().use { i -> ByteArray(12).also { i.read(it) } })
     val v = ContentValues().apply {
       put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, mime)

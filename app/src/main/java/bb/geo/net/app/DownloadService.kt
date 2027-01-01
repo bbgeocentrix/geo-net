@@ -22,9 +22,9 @@ class DownloadService : Service() {
   }
 
   private fun build(title: String, text: String, percent: Int): Notification {
-    val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    val open = PendingIntent.getActivity(this, 0, Intent(this, DownloadsActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     return Notification.Builder(this, "bg").setSmallIcon(R.drawable.ic_download)
-      .setContentTitle(title).setContentText(text).setProgress(100, percent, percent == 0)
+      .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setProgress(100, percent, percent == 0)
       .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build()
   }
 

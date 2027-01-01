@@ -74,6 +74,7 @@ class ViewerActivity : Activity() {
           val v = VideoView(this)
           if (kind == "audio") root.addView(ImageView(this).apply { thumb(context, uri, kind) }, FrameLayout.LayoutParams(600, 600, Gravity.CENTER))
           root.addView(v, FrameLayout.LayoutParams(-1, if (kind == "audio") 300 else -1, if (kind == "audio") Gravity.BOTTOM else Gravity.CENTER))
+          mediaControls(root, v)
           val mc = MediaController(this); mc.setAnchorView(v); v.setMediaController(mc)
           v.setOnPreparedListener { v.start(); mc.show(0) }
           v.setVideoURI(uri)

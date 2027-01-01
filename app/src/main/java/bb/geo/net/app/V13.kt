@@ -75,25 +75,43 @@ class DownloadsActivity : Activity() {
     items.forEachIndexed { i, j ->
       val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(32, 28, 32, 28)
-        background = glassDrawable(32f); setOnClickListener { if (j.uri != null) openMenu(j) else details(j) }
+        background = glassDrawable(32f); setOnClickListener { openMenu(j) }
       }
       val side = (56 * resources.displayMetrics.density).toInt()
       val row = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
       row.addView(ImageView(this).apply { thumb(context, j.uri, fileKind(j.name, j.mime)) }, LinearLayout.LayoutParams(side, side))
-      row.addView(TextView(this).apply { text = labels[i]; setTextColor(Color.WHITE); textSize = 14f; setPadding(24, 0, 0, 0) },
+      row.addView(TextView(this).apply { text = labels[i]; setTextColor(Color.WHITE); textSize = 14f; setPadding(24, 0, 0, 0)
+        if (j.boost) setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_x_rocket, 0) },
         LinearLayout.LayoutParams(0, -2, 1f))
       card.addView(row)
       if (j.state != "done") card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 100; progress = j.percent.toInt(); isIndeterminate = j.size <= 0 && j.state == "running"
+        if (j.boost) {
+          // Colours rotate with time while boosting.
+          val all = intArrayOf(0xFF2F8CFF.toInt(), 0xFF00E5A0.toInt(), 0xFFFFC400.toInt(), 0xFFFF4D8D.toInt())
+          val turn = (System.currentTimeMillis() / 1000 % all.size).toInt()
+          val colors = IntArray(all.size) { all[(it + turn) % all.size] }
+          progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.ColorDrawable(0x33FFFFFF),
+            android.graphics.drawable.ClipDrawable(android.graphics.drawable.GradientDrawable(
+              android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors), android.view.Gravity.START, 1)))
+            .apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
+        }
       }, LinearLayout.LayoutParams(-1, -2))
       box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
   }
 
   private fun openMenu(j: Job) {
-    val uri = j.uri ?: return
+    val uri = j.uri
+    if (uri == null) {
+      AlertDialog.Builder(this).setTitle(j.name).setItems(arrayOf("Details", "Remove")) { _, i ->
+        if (i == 0) details(j) else remove(j)
+      }.show()
+      return
+    }
     val kind = fileKind(j.name, j.mime)
-    val names = mutableListOf("Open with device app", "Share", "Details / remove")
+    val names = mutableListOf("Open with device app", "Share", "Details", "Remove")
     if (kind in setOf("video", "audio", "image", "html", "txt", "pdf")) names.add(0, "Open in built-in viewer")
     val type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(j.name.substringAfterLast('.').lowercase()) ?: j.mime
     AlertDialog.Builder(this).setTitle(j.name).setItems(names.toTypedArray()) { _, i ->
@@ -104,9 +122,15 @@ class DownloadsActivity : Activity() {
           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with"))
         "Share" -> send(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
-        else -> details(j)
+        "Details" -> details(j)
+        else -> remove(j)
       }
     }.show()
+  }
+
+  private fun remove(j: Job) {
+    if (j.state != "done") { j.state = "cancelled"; if (!j.busy) j.temp(this).delete() }
+    jobs.remove(j); MainActivity.instance?.let { Downloads.save(it) }; shown = ""; draw()
   }
 
   private fun details(j: Job) {
@@ -121,10 +145,6 @@ class DownloadsActivity : Activity() {
           if (j.state == "running") j.state = "paused" else j.start(main)
           Downloads.save(main)
         }
-      }
-      .setNeutralButton("Remove") { _, _ ->
-        if (j.state != "done") { j.state = "cancelled"; if (!j.busy) j.temp(this).delete() }
-        jobs.remove(j); main?.let { Downloads.save(it) }; shown = ""; draw()
       }
       .setNegativeButton(if (saved != null) "Share" else "Close") { _, _ ->
         if (saved != null) send(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(j.mime)

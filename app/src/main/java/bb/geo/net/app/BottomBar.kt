@@ -80,7 +80,7 @@ fun MainActivity.goHome() {
 
 fun MainActivity.miniMenu() {
   val names = (order("mini_order", miniDefault) + "Passwords and passkeys" + "Block element" + "Unblock elements" + "Customize").distinct()
-  dropdown(names, lpX, lpY) { i ->
+  dropdown(names, lpX, lpY, null, 0.65f) { i ->
     if (i == names.lastIndex) customizeUi() else actions().find { it.name == names[i] }?.run?.invoke()
   }
 }

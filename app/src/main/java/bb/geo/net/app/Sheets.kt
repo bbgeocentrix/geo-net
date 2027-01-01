@@ -39,7 +39,9 @@ fun MainActivity.historySheet(back: Boolean) {
   val range = if (back) (h.currentIndex - 1 downTo 0).toList() else (h.currentIndex + 1 until h.size).toList()
   if (range.isEmpty()) return toast("No history")
   sheet(if (back) "Back to" else "Forward to") { col, d ->
-    range.forEach { i -> col.addView(line("${h[i].title}\n${h[i].uri.take(60)}") { d.dismiss(); tab.s.gotoHistoryIndex(i) }) }
+    range.forEach { i -> val row = line("${h[i].title.ifEmpty { titleOf(h[i].uri) ?: "Page" }}\n${h[i].uri.take(60)}") { d.dismiss(); tab.s.gotoHistoryIndex(i) }
+      siteIcon(row, h[i].uri)
+      col.addView(row) }
   }
 }
 
@@ -48,11 +50,19 @@ fun MainActivity.mediaSheet() {
   sheet("Detected media and files (${files.size})") { col, d ->
     col.addView(line("Add bookmark") { d.dismiss(); saveDialog("marks") })
     if (files.isEmpty()) col.addView(line("Nothing detected. Play the media, then open this again.") {})
+    // Rebuild the list when new media is detected.
+    col.postDelayed(object : Runnable {
+      override fun run() {
+        if (!d.isShowing) return
+        if (foundFiles.size != files.size) { d.dismiss(); mediaSheet() } else col.postDelayed(this, 1500)
+      }
+    }, 1500)
     val dp = resources.displayMetrics.density
     val high = ((resources.displayMetrics.widthPixels - 80) * 9 / 16)
     files.forEach { f ->
       val name = Uri.parse(f.url).lastPathSegment ?: f.url
-      val info = "${f.kind} | ${Uri.parse(f.url).host}"
+      val ext = name.substringAfterLast('.', "").take(5).uppercase().ifEmpty { "-" }
+      val info = "${f.kind.replaceFirstChar { it.uppercase() }} | $ext"
       var size = "size unknown"
       val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; background = glassDrawable(28f); setPadding(16, 16, 16, 8)
@@ -61,13 +71,15 @@ fun MainActivity.mediaSheet() {
         setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.CENTER
         setImageResource(if (f.kind == "stream") R.drawable.ic_sniffer else R.drawable.ic_download)
       }
-      val text = line("$name\n$info") {}
+      val text = line(info) {}
       val buttons = LinearLayout(this)
       fun button(label: String, icon: Int, tap: () -> Unit) = buttons.addView(
         line(label, tap).apply { textSize = 12f; gravity = Gravity.CENTER; setIcon(icon) }, LinearLayout.LayoutParams(0, -2, 1f))
-      button("Private", R.drawable.ic_lock) { d.dismiss(); newTab(f.url, true) }
-      if (f.kind != "stream") button("Save", R.drawable.ic_download) { managed(f.url) }
-      button("Info", R.drawable.ic_info) { list("$name\n$info | $size", listOf(f.url)) {} }
+      button("Open Online", R.drawable.ic_lock) { d.dismiss(); newTab(f.url, true) }
+      if (f.kind != "stream") {
+        button("Download", R.drawable.ic_download) { managed(f.url, boost = false) }
+        button("Boost", R.drawable.ic_x_rocket) { managed(f.url, boost = true) }
+      }
       button("Copy", R.drawable.ic_copy) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", f.url))
         toast("Copied")
@@ -83,7 +95,7 @@ fun MainActivity.mediaSheet() {
           c.contentLengthLong.also { c.disconnect() }
         }.getOrDefault(-1L)
         if (n >= 0) size = android.text.format.Formatter.formatFileSize(this, n)
-        runOnUiThread { text.text = "$name\n$info | $size" }
+        runOnUiThread { text.text = "$info | $size" }
         val kind = f.kind.lowercase()
         val preview = runCatching {
           if ("image" in kind && n in 0..8_000_000L)

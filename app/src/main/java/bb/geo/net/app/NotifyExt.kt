@@ -56,7 +56,7 @@ object Notify {
       .setProgress(100, progress.coerceIn(0, 100), indeterminate)
       .setColor(Color.parseColor("#2F8CFF"))
       .build()
-    nm.notify(id, n)
+    // DownloadService shows the single progress notification.
   }
 
   fun complete(ctx: Context, id: Int, title: String, ok: Boolean) {
@@ -66,6 +66,11 @@ object Notify {
     val n = base(ctx, CH_COMPLETE)
       .setContentTitle(if (ok) "Download complete" else "Download failed")
       .setContentText(title)
+      .setStyle(Notification.BigTextStyle().bigText(title + (jobs.find { it.name == title }?.let {
+        "\n${android.text.format.Formatter.formatFileSize(ctx, it.done)} · ${fileKind(it.name, it.mime)}"
+      } ?: "")))
+      .setContentIntent(android.app.PendingIntent.getActivity(ctx, 0,
+        android.content.Intent(ctx, DownloadsActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE))
       .setSmallIcon(
         if (ok) android.R.drawable.stat_sys_download_done
         else android.R.drawable.stat_notify_error

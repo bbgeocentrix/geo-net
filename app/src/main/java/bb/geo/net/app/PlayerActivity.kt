@@ -35,6 +35,7 @@ class PlayerActivity : Activity() {
     video = VideoView(this)
     box.addView(video, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
     setContentView(box)
+    mediaControls(box, video, 220)
 
     sub = TextView(this).apply {
       textSize = 18f; setTextColor(-1); gravity = Gravity.CENTER

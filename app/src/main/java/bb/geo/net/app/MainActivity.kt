@@ -26,7 +26,12 @@ class MainActivity : Activity() {
   private fun engineConfig(): String {
     java.io.File(cacheDir, "uploads").deleteRecursively()
     val f = java.io.File(filesDir, "geckoview-config.yaml")
-    f.writeText("prefs:\n  dom.webkitBlink.dirPicker.enabled: true\n")
+    val memory = android.app.ActivityManager.MemoryInfo()
+    getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+    // Phones with about 3 GB or less: fewer web processes and a smaller memory cache.
+    val low = if (memory.totalMem > 3_300_000_000L) "" else
+      "  dom.ipc.processCount: 2\n  browser.cache.memory.capacity: 16384\n  browser.sessionhistory.max_total_viewers: 1\n"
+    f.writeText("prefs:\n  dom.webkitBlink.dirPicker.enabled: true\n$low")
     return f.absolutePath
   }
   val prefs by lazy { getSharedPreferences("geo", 0) }
@@ -81,12 +86,14 @@ class MainActivity : Activity() {
         textSize = 16f; gravity = Gravity.CENTER; setTextColor(neon); setPadding(0, (16 * d).toInt(), 0, 0)
       }, LinearLayout.LayoutParams(-1, -2))
     })
+    // Start the engine behind the splash, after its first frame is on screen.
+    window.decorView.post { Handler(Looper.getMainLooper()).post { if (!isFinishing) runtime } }
     Handler(Looper.getMainLooper()).postDelayed({
       val lock = getSystemService(KeyguardManager::class.java)
         .createConfirmDeviceCredentialIntent("GEO-NET Lock", null)
       if (prefs.getBoolean("lock", false) && lock != null) startActivityForResult(lock, 3)
       else if (first) welcome() else start()
-    }, 2000L)
+    }, if (b != null) 0L else 350L)
   }
 
   fun welcome() {
@@ -186,7 +193,8 @@ class MainActivity : Activity() {
     bar = EditText(this).apply {
       hint = "Search or URL"; setSingleLine()
       background = glassDrawable(48f); setPadding(28, 6, 28, 6)
-      textSize = 13f; includeFontPadding = false; minHeight = 0; minimumHeight = 0
+      textSize = 13f; includeFontPadding = false; gravity = android.view.Gravity.CENTER_VERTICAL
+      minHeight = (40 * resources.displayMetrics.density).toInt(); minimumHeight = minHeight
       setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
       imeOptions = EditorInfo.IME_ACTION_GO
       setOnEditorActionListener { v, _, _ -> go(v.text.toString()); true }
@@ -455,8 +463,8 @@ class MainActivity : Activity() {
     val tint = Color.HSVToColor(floatArrayOf((g.hashCode() and 0xffff) % 360f, 0.7f, 1f))
     val row = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-      setPadding(px(6), px(4), px(2), px(4))
-      background = glassDrawable(28f, if (tabs.getOrNull(cur) == t) Color.parseColor("#CC1A3A6E") else GLASS_BG)
+      setPadding(px(if (wide) 6 else 4), px(if (wide) 4 else 0), px(2), px(if (wide) 4 else 0))
+      background = glassDrawable(if (wide) 28f else 0f, if (tabs.getOrNull(cur) == t) Color.parseColor("#CC1A3A6E") else GLASS_BG)
     }
     if (grouped) row.addView(View(this).apply { setBackgroundColor(tint) }, LinearLayout.LayoutParams(px(5), px(30)).apply { rightMargin = px(5) })
     row.addView(ImageView(this).apply {
