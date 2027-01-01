@@ -166,3 +166,9 @@ fun MainActivity.passkeyMenu() = dropdown(listOf("Saved passwords", "Generate pa
     else toast("Open Settings > Passwords and accounts")
   }
 }
+
+/** Shows the selected tab's own progress after switching tabs. */
+fun MainActivity.syncProgress(load: Int) {
+  prog.progress = 0
+  if (load < 0) prog.visibility = View.INVISIBLE else progressTo(load)
+}

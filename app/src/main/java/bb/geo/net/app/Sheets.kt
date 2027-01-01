@@ -48,36 +48,52 @@ fun MainActivity.mediaSheet() {
   sheet("Detected media and files (${files.size})") { col, d ->
     col.addView(line("Add bookmark") { d.dismiss(); saveDialog("marks") })
     if (files.isEmpty()) col.addView(line("Nothing detected. Play the media, then open this again.") {})
+    val dp = resources.displayMetrics.density
+    val high = ((resources.displayMetrics.widthPixels - 80) * 9 / 16)
     files.forEach { f ->
       val name = Uri.parse(f.url).lastPathSegment ?: f.url
       val info = "${f.kind} | ${Uri.parse(f.url).host}"
       var size = "size unknown"
-      val row = line("$name\n$info | checking size") {
-        val items = mutableListOf("Private preview (no download)", "Open in new tab", "Copy link", "Info")
-        if (f.kind != "stream") items.add("Download")
-        list(name, items) { i ->
-          when (items[i]) {
-            "Private preview (no download)" -> { d.dismiss(); newTab(f.url, true) }
-            "Open in new tab" -> { d.dismiss(); newTab(f.url) }
-            "Copy link" -> getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", f.url))
-            "Info" -> list("$info | $size", listOf(f.url)) {}
-            else -> managed(f.url)
-          }
-        }
+      val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; background = glassDrawable(28f); setPadding(16, 16, 16, 8)
       }
-      row.setIcon(if (f.kind == "stream") R.drawable.ic_sniffer else R.drawable.ic_download)
-      col.addView(row)
-      // No size probe in private tabs, so nothing extra is requested there.
-      if (!tab.private) Thread {
+      val picture = ImageView(this).apply {
+        setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.CENTER
+        setImageResource(if (f.kind == "stream") R.drawable.ic_sniffer else R.drawable.ic_download)
+      }
+      val text = line("$name\n$info") {}
+      val buttons = LinearLayout(this)
+      fun button(label: String, icon: Int, tap: () -> Unit) = buttons.addView(
+        line(label, tap).apply { textSize = 12f; gravity = Gravity.CENTER; setIcon(icon) }, LinearLayout.LayoutParams(0, -2, 1f))
+      button("Private", R.drawable.ic_lock) { d.dismiss(); newTab(f.url, true) }
+      if (f.kind != "stream") button("Save", R.drawable.ic_download) { managed(f.url) }
+      button("Info", R.drawable.ic_info) { list("$name\n$info | $size", listOf(f.url)) {} }
+      button("Copy", R.drawable.ic_copy) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", f.url))
+        toast("Copied")
+      }
+      card.addView(picture, LinearLayout.LayoutParams(-1, high))
+      card.addView(text); card.addView(buttons)
+      col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).toInt() })
+      // Private tabs make no extra requests for previews or sizes.
+      if (!tab.private) iconPool.execute {
         val n = runCatching {
           val c = java.net.URL(f.url).openConnection() as java.net.HttpURLConnection
           c.requestMethod = "HEAD"; c.connectTimeout = 4000; c.readTimeout = 4000
           c.contentLengthLong.also { c.disconnect() }
         }.getOrDefault(-1L)
         if (n >= 0) size = android.text.format.Formatter.formatFileSize(this, n)
-        runOnUiThread { row.text = "$name\n$info | $size" }
-      }.start()
-      else row.text = "$name\n$info"
+        runOnUiThread { text.text = "$name\n$info | $size" }
+        val kind = f.kind.lowercase()
+        val preview = runCatching {
+          if ("image" in kind && n in 0..8_000_000L)
+            java.net.URL(f.url).openStream().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 }) }
+          else if ("video" in kind) android.media.MediaMetadataRetriever().let { m ->
+            try { m.setDataSource(f.url, HashMap<String, String>()); m.getFrameAtTime(1_000_000L) } finally { m.release() }
+          } else null
+        }.getOrNull()
+        if (preview != null) runOnUiThread { picture.scaleType = ImageView.ScaleType.CENTER_CROP; picture.setImageBitmap(preview) }
+      }
     }
   }
 }
@@ -119,7 +135,12 @@ private fun MainActivity.badge(letter: String) = BitmapDrawable(resources, Bitma
 
 /** Left badge picks the search engine; right arrow searches. */
 fun MainActivity.engineEnds(e: EditText, go: (String) -> Unit) {
-  fun draw() = e.setCompoundDrawablesWithIntrinsicBounds(badge(engine().name.take(1)), null, getDrawable(R.drawable.ic_x_go), null)
+  fun draw() {
+    val size = (16 * resources.displayMetrics.density).toInt()
+    val left = badge(engine().name.take(1)).apply { setBounds(0, 0, size, size) }
+    val right = getDrawable(R.drawable.ic_x_go)!!.apply { setBounds(0, 0, size, size) }
+    e.setCompoundDrawables(left, null, right, null)
+  }
   draw(); e.compoundDrawablePadding = 16
   e.setOnTouchListener { _, ev ->
     val left = ev.x < e.totalPaddingLeft

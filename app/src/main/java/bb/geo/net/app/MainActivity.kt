@@ -12,7 +12,7 @@ import android.widget.*
 import org.mozilla.geckoview.*
 
 class Tab(val s: GeckoSession, val private: Boolean) {
-  var url = ""; var title = ""; var back = false; var fwd = false; var group = ""
+  var url = ""; var title = ""; var load = -1; var back = false; var fwd = false; var group = ""
   var state: GeckoSession.SessionState? = null
   var secure = false
   var solo = false // removed from its group by the user
@@ -185,7 +185,8 @@ class MainActivity : Activity() {
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     bar = EditText(this).apply {
       hint = "Search or URL"; setSingleLine()
-      background = glassDrawable(48f); setPadding(32, 20, 32, 20)
+      background = glassDrawable(48f); setPadding(28, 6, 28, 6)
+      textSize = 13f; includeFontPadding = false; minHeight = 0; minimumHeight = 0
       setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
       imeOptions = EditorInfo.IME_ACTION_GO
       setOnEditorActionListener { v, _, _ -> go(v.text.toString()); true }
@@ -231,6 +232,16 @@ class MainActivity : Activity() {
     root.addView(prog, LinearLayout.LayoutParams(-1, 8))
 
     view = GeckoView(this)
+    view.isFocusable = true
+    view.isFocusableInTouchMode = true
+    // Without focus on the page, Android never attaches the keyboard to website text fields.
+    view.setOnTouchListener { _, e ->
+      if (e.action == android.view.MotionEvent.ACTION_DOWN && !view.hasFocus()) {
+        closeSearch(); view.requestFocus()
+        if (tabs.isNotEmpty()) tab.s.setFocused(true)
+      }
+      false
+    }
     root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
 
     root.addView(bottomBar(), LinearLayout.LayoutParams(-1, -2))
@@ -261,12 +272,14 @@ class MainActivity : Activity() {
       override fun onPageStart(session: GeckoSession, url: String) {
         t.url = url; t.secure = false
         if (tabs.getOrNull(cur) == t) { foundVideos.clear(); clearFoundFiles() }
+        t.load = 0
         if (tabs.getOrNull(cur) == t) { showAddress(); progressTo(0) }
       }
       override fun onProgressChange(session: GeckoSession, p: Int) {
-        if (tabs.getOrNull(cur) == t) progressTo(p)
+        if (t.load >= 0) { t.load = p; if (tabs.getOrNull(cur) == t) progressTo(p) }
       }
       override fun onPageStop(session: GeckoSession, success: Boolean) {
+        t.load = -1
         if (tabs.getOrNull(cur) == t) progressDone(success)
         if (t.url.isNotEmpty() && !t.url.startsWith("about:")) {
           val save = if (private) prefs.getBoolean("incog_hist", false) else true
@@ -387,6 +400,10 @@ class MainActivity : Activity() {
     tabs.forEach { if (it !== tab && it.s.isOpen) it.s.setActive(false) }
     view.setSession(tab.s)
     tab.s.setActive(true)
+    tabs.forEach { if (it !== tab && it.s.isOpen) it.s.setFocused(false) }
+    view.requestFocus()
+    tab.s.setFocused(true)
+    syncProgress(tab.load)
     showAddress()
     refreshTabStrip()
   }

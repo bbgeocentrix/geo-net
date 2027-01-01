@@ -20,6 +20,8 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
   var done = 0L
   var mime = "application/octet-stream"
   var referer = ""
+  var boost = false
+  @Volatile private var live = 0
   var uri: Uri? = null
   var started = System.currentTimeMillis()
   var finished = 0L
@@ -41,7 +43,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
     lastDone = done
     val total = if (size > 0) "$percent% · ${mb(done)} / ${mb(size)}" else mb(done)
     val left = if (size > 0 && speed > 0) " · ${(size - done) / speed / 60}m ${(size - done) / speed % 60}s left" else ""
-    return "$total · ${mb(speed)}/s$left"
+    return "$total · ${mb(speed)}/s$left" + if (live > 1) " · $live connections" else ""
   }
   @Synchronized private fun count(n: Int) {
     done += n
@@ -67,6 +69,21 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
     }
   }
 
+  /** Downloads one piece, resuming from its last byte after a dropped connection. */
+  private fun fetchPart(act: MainActivity, p: LongArray) {
+    var tries = 0
+    while (tries < 4 && p[0] < p[1] && state == "running") {
+      val before = p[0]
+      try {
+        val c = open("${p[0]}-${p[1] - 1}")
+        if (c.responseCode == 206) RandomAccessFile(temp(act), "rw").use { f ->
+          f.seek(p[0]); c.inputStream.use { copy(it, f, p) }
+        }
+      } catch (_: Exception) {}
+      if (p[0] > before) tries = 0 else { tries++; Thread.sleep(700L * tries) }
+    }
+  }
+
   fun start(act: MainActivity) {
     state = "running"
     if (busy) return
@@ -84,9 +101,10 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           val total = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull()
           if (c.responseCode == 206 && total != null) {
             size = total
-            val n = if (total > act.prefs.getInt("split_mb", 1) * 1_000_000L) act.prefs.getInt("conns", 8) else 1
+            // Boost uses many small pieces, so fast connections keep taking more work.
+            val n = if (boost) (total / 1_000_000L).toInt().coerceIn(1, 64) else 1
             for (k in 0 until n) parts.add(longArrayOf(total * k / n, total * (k + 1) / n))
-          }
+          } else if (boost) act.runOnUiThread { act.toast("This server does not allow boost. Using one connection.") }
           c.disconnect()
         }
         if (parts.isEmpty()) {
@@ -95,22 +113,17 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           size = c.contentLengthLong
           RandomAccessFile(temp(act), "rw").use { f -> f.setLength(0); c.inputStream.use { copy(it, f, null) } }
         } else {
-          parts.filter { it[0] < it[1] }.map { p ->
+          val queue = java.util.concurrent.ConcurrentLinkedQueue(parts.filter { it[0] < it[1] })
+          val workers = if (boost) minOf(maxOf(16, act.prefs.getInt("conns", 16)), queue.size) else 1
+          live = workers
+          (1..workers).map {
             thread {
-              // A dropped connection resumes from its last byte instead of restarting the file.
-              var tries = 0
-              while (tries < 5 && p[0] < p[1] && state == "running") {
-                val before = p[0]
-                try {
-                  val c = open("${p[0]}-${p[1] - 1}")
-                  if (c.responseCode == 206) RandomAccessFile(temp(act), "rw").use { f ->
-                    f.seek(p[0]); c.inputStream.use { copy(it, f, p) }
-                  }
-                } catch (_: Exception) {}
-                if (p[0] > before) tries = 0 else { tries++; Thread.sleep(1000L * tries) }
-              }
+              while (state == "running") fetchPart(act, queue.poll() ?: break)
             }
           }.forEach { it.join() }
+          // Some servers limit connections: finish any missing pieces one at a time.
+          live = 1
+          parts.filter { it[0] < it[1] }.forEach { fetchPart(act, it) }
         }
         if (state == "running") {
           if (parts.any { it[0] < it[1] } || (size > 0 && done < size)) viaEngine(act) else publish(act)
@@ -186,7 +199,7 @@ object Downloads {
   @Synchronized fun save(act: MainActivity) {
     val a = JSONArray()
     jobs.forEach { j ->
-      a.put(JSONObject().put("url", j.url).put("name", j.name).put("id", j.id).put("state", j.state)
+      a.put(JSONObject().put("url", j.url).put("name", j.name).put("id", j.id).put("boost", j.boost).put("state", j.state)
         .put("size", j.size).put("done", j.done).put("mime", j.mime).put("started", j.started).put("finished", j.finished).put("uri", j.uri?.toString() ?: "")
         .put("parts", JSONArray(j.parts.map { "${it[0]}:${it[1]}" })))
     }
@@ -201,7 +214,7 @@ object Downloads {
         val o = a.getJSONObject(i)
         val j = Job(o.getString("url"), o.getString("name"), o.getString("id"))
         j.state = o.getString("state").let { if (it == "running") "paused" else it }
-        j.size = o.getLong("size"); j.done = o.getLong("done"); j.mime = o.getString("mime")
+        j.size = o.getLong("size"); j.done = o.getLong("done"); j.mime = o.getString("mime"); j.boost = o.optBoolean("boost")
         j.started = o.optLong("started"); j.finished = o.optLong("finished")
         o.getString("uri").let { if (it.isNotEmpty()) j.uri = Uri.parse(it) }
         val p = o.getJSONArray("parts")
@@ -212,9 +225,10 @@ object Downloads {
   }
 }
 
-fun MainActivity.managed(url: String, suggested: String? = null) {
+fun MainActivity.managed(url: String, suggested: String? = null, boost: Boolean = true) {
   val j = Job(url, suggested ?: android.webkit.URLUtil.guessFileName(url, null, null))
   if (tabs.isNotEmpty()) j.referer = tab.url
+  j.boost = boost
   jobs.add(0, j); Downloads.save(this); j.start(this)
   toast("Downloading ${j.name}")
 }

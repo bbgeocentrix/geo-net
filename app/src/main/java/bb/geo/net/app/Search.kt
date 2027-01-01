@@ -38,6 +38,7 @@ fun MainActivity.closeSearch() {
   if (!bar.hasFocus()) return
   getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(bar.windowToken, 0)
   bar.clearFocus()
+  view.requestFocus()
 }
 
 fun MainActivity.buildSearchPanel(): View {

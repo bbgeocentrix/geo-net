@@ -85,7 +85,9 @@ fun MainActivity.miniMenu() {
   }
 }
 
-fun MainActivity.extensionStore() {
+fun MainActivity.extensionStore() = addonStore()
+
+private fun MainActivity.oldExtensionStore() {
   val store = listOf(
     "uBlock Origin" to "ublock-origin",
     "Dark Reader" to "darkreader",

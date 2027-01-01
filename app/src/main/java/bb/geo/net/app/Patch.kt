@@ -145,10 +145,12 @@ fun MainActivity.addonStore(query: String = "", page: Int = 1) {
         if (query.isEmpty()) "&sort=users" else "&q=" + android.net.Uri.encode(query)
       val o = org.json.JSONObject(java.net.URL(u).readText())
       val a = o.getJSONArray("results")
+      val pics = HashMap<String, String>()
       val found = (0 until a.length()).mapNotNull { i ->
         val x = a.getJSONObject(i)
         val n = x.optJSONObject("name")?.optString("en-US") ?: x.optString("name")
         val file = x.optJSONObject("current_version")?.optJSONObject("file")?.optString("url")
+        if (!file.isNullOrEmpty()) pics[file] = x.optString("icon_url")
         if (file.isNullOrEmpty()) null else Triple(n, file, x.optInt("average_daily_users"))
       }
       val more = !o.isNull("next")
@@ -156,7 +158,13 @@ fun MainActivity.addonStore(query: String = "", page: Int = 1) {
         if (isFinishing) return@runOnUiThread
         val names = listOf("Search add-ons…") + found.map { "${it.first}\n${it.third} users · tap to install" } +
           if (more) listOf("Next page") else emptyList()
-        list("Firefox add-ons · page $page", names) { i ->
+        list("Firefox add-ons · page $page", names, { i, row ->
+          val link = found.getOrNull(i - 1)?.let { pics[it.second] }
+          if (!link.isNullOrEmpty()) iconPool.execute {
+            runCatching { java.net.URL(link).openStream().use { android.graphics.BitmapFactory.decodeStream(it) } }
+              .getOrNull()?.let { bmp -> runOnUiThread { row.leftIcon(bmp) } }
+          }
+        }) { i ->
           when {
             i == 0 -> ask("Search add-ons") { addonStore(it) }
             i <= found.size -> install(found[i - 1].second)
