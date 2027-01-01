@@ -257,6 +257,20 @@ fun MainActivity.hideHomeOverlay() {
   homeOverlay = null
 }
 
+/** Show home dashboard when the active page is blank (about:blank / empty).
+ *  Used on app start, new tab, goHome, and restored blank tabs. */
+fun MainActivity.maybeShowHome() {
+  if (tabs.isEmpty()) return
+  val u = tab.url.trim()
+  val home = prefs.getString("home", "about:blank") ?: "about:blank"
+  val blank = u.isEmpty() || u == "about:blank" || u.startsWith("about:blank") ||
+    (home == "about:blank" && (u.isEmpty() || u.startsWith("about:")))
+  if (blank) {
+    // Post so contentFrame is laid out after setContentView / show()
+    view.post { showHomeDashboard() }
+  }
+}
+
 /** Home dashboard over the GeckoView only. Top/bottom bars stay visible.
  *  Auto-hides when a real page (http/https) starts loading. */
 fun MainActivity.showHomeDashboard() {

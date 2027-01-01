@@ -75,7 +75,12 @@ fun MainActivity.bottomBar(): LinearLayout {
 fun MainActivity.goHome() {
   val home = prefs.getString("home", "about:blank") ?: "about:blank"
   tab.s.loadUri(home)
-  if (home == "about:blank") showHomeDashboard()
+  tab.url = home
+  if (home.isEmpty() || home == "about:blank" || home.startsWith("about:blank")) {
+    maybeShowHome()
+  } else {
+    hideHomeOverlay()
+  }
 }
 
 fun MainActivity.miniMenu() {

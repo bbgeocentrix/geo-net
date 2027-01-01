@@ -265,8 +265,15 @@ class MainActivity : Activity() {
     showLastCrash()
     if (tabs.isEmpty()) {
       val link = intent?.dataString
-      if (restoreTabs()) link?.let { newTab(it) } else newTab(link ?: restoreUrl)
-    } else show(cur)
+      if (restoreTabs()) {
+        link?.let { newTab(it) }
+        // Restored session: show home if current tab is blank
+        maybeShowHome()
+      } else newTab(link ?: restoreUrl)
+    } else {
+      show(cur)
+      maybeShowHome()
+    }
   }
 
   fun historyNav(back: Boolean): Boolean {
@@ -404,9 +411,14 @@ class MainActivity : Activity() {
     tabs.add(t)
     enforceTabLimit()
     show(tabs.lastIndex)
-    t.s.loadUri(url ?: prefs.getString("home", "about:blank") ?: "about:blank")
+    val target = url ?: prefs.getString("home", "about:blank") ?: "about:blank"
+    t.s.loadUri(target)
+    t.url = target
     refreshTabStrip()
-    if (url == null && prefs.getString("home", "about:blank") == "about:blank") showHomeDashboard()
+    // App start / new tab: show home when target is blank
+    if (url == null || target.isEmpty() || target.startsWith("about:blank") || target == "about:blank") {
+      maybeShowHome()
+    }
   }
 
   fun show(i: Int) {
@@ -424,6 +436,10 @@ class MainActivity : Activity() {
     syncProgress(tab.load)
     showAddress()
     refreshTabStrip()
+    // Switching tabs: blank page shows home; real URL hides it
+    val u = tab.url.trim()
+    if (u.isEmpty() || u == "about:blank" || u.startsWith("about:blank")) maybeShowHome()
+    else hideHomeOverlay()
   }
 
   fun groupOf(t: Tab) = if (t.solo) "" else t.group.ifEmpty { Uri.parse(t.url).host?.removePrefix("www.") ?: "" }

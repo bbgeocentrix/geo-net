@@ -41,6 +41,8 @@ fun MainActivity.restoreTabs(): Boolean {
   }
   if (tabs.isEmpty()) return false
   show(prefs.getInt("saved_cur", 0).coerceIn(0, tabs.lastIndex))
+  // Blank restored tab → show home dashboard on startup
+  maybeShowHome()
   return true
 }
 
