@@ -213,10 +213,8 @@ class MainActivity : Activity() {
     detectBtn = iconBtn(R.drawable.ic_bookmark, "Bookmark and downloads") { detectMenu() }
     top.addView(detectBtn)
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
-    top.addView(iconBtn(R.drawable.ic_search, "Search engine") { engineMenu() })
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })
     top.addView(iconBtn(R.drawable.ic_puzzle, "Extensions") { extensionDropdown() })
-    top.addView(iconBtn(R.drawable.ic_passkey, "Passkeys and passwords") { passkeyMenu() })
     lateinit var more: ImageButton
     more = iconBtn(R.drawable.ic_more, "Menu") { mainMenu(more) }
     more.rotation = 90f
@@ -338,6 +336,7 @@ class MainActivity : Activity() {
       override fun onCrash(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
       override fun onKill(session: GeckoSession) { if (tabs.isNotEmpty() && t === tab) revive(t) }
       override fun onTitleChange(session: GeckoSession, title: String?) {
+        rememberTitle(t, title)
         t.title = title ?: ""; refreshTabStrip()
       }
       override fun onExternalResponse(session: GeckoSession, response: WebResponse) = confirmDownload(response)
@@ -490,7 +489,7 @@ class MainActivity : Activity() {
 
   fun engines() = openSettings("search")
 
-  fun list(title: String, items: List<String>, f: (Int) -> Unit) {
+  fun list(title: String, items: List<String>, decorate: ((Int, TextView) -> Unit)? = null, f: (Int) -> Unit) {
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 16) }
     val d = AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(box) })
       .setNegativeButton("Back", null).create()
@@ -499,6 +498,7 @@ class MainActivity : Activity() {
         text = label; textSize = 15f; setTextColor(Color.WHITE); setPadding(40, 32, 40, 32)
         background = glassDrawable(36f)
         withIcon()
+        decorate?.invoke(i, this)
         setOnClickListener { d.dismiss(); f(i) }
       }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
     }
@@ -520,7 +520,7 @@ class MainActivity : Activity() {
   fun saved(k: String) {
     val l = items(k)
     if (l.isEmpty()) { toast("Empty"); return }
-    list(k, l.map { it.take(60) }) { i ->
+    list(k, l.map { (titleOf(it)?.let { t -> "$t\n" } ?: "") + it.take(60) }, { i, row -> siteIcon(row, l[i]) }) { i ->
       dropdown(listOf("This tab", "New tab", "Private tab", "Copy", "Share", "Delete"), lpX, lpY) { a ->
         when (a) {
           0 -> tab.s.loadUri(l[i])

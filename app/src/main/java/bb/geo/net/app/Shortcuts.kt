@@ -22,7 +22,7 @@ private fun MainActivity.savePng(bmp: Bitmap, f: File) =
   f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
 /** Chosen picture first, then the cached site icon, then fetch it from the site itself. */
-private fun MainActivity.showSiteImage(view: ImageView, url: String) {
+fun MainActivity.showSiteImage(view: ImageView, url: String) {
   val own = iconFile(url)
   val host = Uri.parse(url).host ?: url
   val cached = iconFile("host:$host")
@@ -31,7 +31,11 @@ private fun MainActivity.showSiteImage(view: ImageView, url: String) {
   if (bmp != null) { view.setImageBitmap(bmp); return }
   view.setImageResource(R.drawable.ic_public)
   view.setColorFilter(NEON)
-  Thread {
+  iconPool.execute {
+    if (cached.exists()) {
+      BitmapFactory.decodeFile(cached.path)?.let { b -> runOnUiThread { view.clearColorFilter(); view.setImageBitmap(b) } }
+      return@execute
+    }
     for (path in listOf("/apple-touch-icon.png", "/favicon.ico")) {
       val icon = runCatching {
         val c = URL("https://$host$path").openConnection()
@@ -42,7 +46,7 @@ private fun MainActivity.showSiteImage(view: ImageView, url: String) {
       runOnUiThread { view.clearColorFilter(); view.setImageBitmap(icon) }
       break
     }
-  }.start()
+  }
 }
 
 /** A home tile: site image above the title. */
@@ -104,4 +108,12 @@ fun MainActivity.saveShortcutImage(data: Uri) {
   savePng(Bitmap.createScaledBitmap(bmp, 192, 192, true), iconFile(url))
   imageFor = null
   showHomeDashboard()
+}
+
+/** Website icon at the start of a list row. */
+fun MainActivity.siteIcon(row: TextView, url: String) {
+  val holder = object : ImageView(this) {
+    override fun setImageBitmap(bm: android.graphics.Bitmap?) { if (bm != null) row.leftIcon(bm) }
+  }
+  showSiteImage(holder, url)
 }

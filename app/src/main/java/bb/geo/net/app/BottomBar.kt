@@ -9,6 +9,7 @@ import android.widget.PopupMenu
 class Act(val name: String, val icon: Int, val hold: (() -> Unit)? = null, val run: () -> Unit)
 
 fun MainActivity.actions(): List<Act> = listOf(
+  Act("Passwords and passkeys", R.drawable.ic_passkey) { passkeyMenu() },
   Act("Block element", R.drawable.ic_x_block_element) { pickerCommand("pick") },
   Act("Unblock elements", R.drawable.ic_x_unblock) { pickerCommand("reset") },
   Act("Back", R.drawable.ic_back, { historySheet(true) }) { tab.s.goBack() },
@@ -78,7 +79,7 @@ fun MainActivity.goHome() {
 }
 
 fun MainActivity.miniMenu() {
-  val names = (order("mini_order", miniDefault) + "Block element" + "Unblock elements" + "Customize").distinct()
+  val names = (order("mini_order", miniDefault) + "Passwords and passkeys" + "Block element" + "Unblock elements" + "Customize").distinct()
   dropdown(names, lpX, lpY) { i ->
     if (i == names.lastIndex) customizeUi() else actions().find { it.name == names[i] }?.run?.invoke()
   }

@@ -97,12 +97,18 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
         } else {
           parts.filter { it[0] < it[1] }.map { p ->
             thread {
-              try {
-                val c = open("${p[0]}-${p[1] - 1}")
-                if (c.responseCode == 206) RandomAccessFile(temp(act), "rw").use { f ->
-                  f.seek(p[0]); c.inputStream.use { copy(it, f, p) }
-                }
-              } catch (_: Exception) {}
+              // A dropped connection resumes from its last byte instead of restarting the file.
+              var tries = 0
+              while (tries < 5 && p[0] < p[1] && state == "running") {
+                val before = p[0]
+                try {
+                  val c = open("${p[0]}-${p[1] - 1}")
+                  if (c.responseCode == 206) RandomAccessFile(temp(act), "rw").use { f ->
+                    f.seek(p[0]); c.inputStream.use { copy(it, f, p) }
+                  }
+                } catch (_: Exception) {}
+                if (p[0] > before) tries = 0 else { tries++; Thread.sleep(1000L * tries) }
+              }
             }
           }.forEach { it.join() }
         }
@@ -169,7 +175,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
       put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, mime)
     }
     val u = act.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
-    act.contentResolver.openOutputStream(u)!!.use { o -> temp(act).inputStream().use { it.copyTo(o) } }
+    act.contentResolver.openOutputStream(u)!!.use { o -> temp(act).inputStream().use { it.copyTo(o, 262144) } }
     uri = u; temp(act).delete(); finished = System.currentTimeMillis(); state = "done"
   }
 }

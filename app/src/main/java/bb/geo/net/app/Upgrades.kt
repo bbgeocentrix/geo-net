@@ -102,7 +102,7 @@ fun MainActivity.extensionDropdown() {
     val names = listOf("Add extension", "Manage extensions") +
       x.map { (it.metaData.name ?: it.id) + (if (it.id in pins()) " (pinned)" else "") }
     val icons = listOf(R.drawable.ic_ext_add, R.drawable.ic_ext_manage) + x.map { R.drawable.ic_puzzle }
-    dropdown(names, lpX, lpY, icons, 0.6f) { i ->
+    dropdown(names, lpX, lpY, icons, 0.6f, { i, row -> if (i >= 2) row.extensionIcon(x[i - 2]) }) { i ->
       when (i) {
         0 -> ask("https link to .xpi (empty = Firefox Add-ons site)") {
           if (it.startsWith("https://")) install(it) else newTab("https://addons.mozilla.org/android/")

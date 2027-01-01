@@ -52,10 +52,12 @@ fun MainActivity.buildSearchPanel(): View {
   add("Copy URL", R.drawable.ic_copy) { copy(tab.url) }
   add("Paste", R.drawable.ic_download) { bar.setText(clip()); bar.setSelection(bar.length()) }
   add("Paste & go", R.drawable.ic_forward) { go(clip()) }
-  engineEnds(bar) { if (it.isNotBlank()) go(it) }
   panel.addView(current); panel.addView(buttons); panel.addView(list)
 
   bar.setOnFocusChangeListener { _, on ->
+    // Plain domain text until tapped; search controls appear only while typing.
+    if (on) engineEnds(bar) { if (it.isNotBlank()) go(it) }
+    else { bar.setCompoundDrawables(null, null, null, null); bar.setOnTouchListener(null) }
     panel.visibility = if (on) View.VISIBLE else View.GONE
     list.removeAllViews()
     current.text = tabs.getOrNull(cur)?.url ?: ""

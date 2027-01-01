@@ -87,7 +87,7 @@ fun MainActivity.extensionManager() {
   runtime.webExtensionController.list().accept { l ->
     val x = l.orEmpty().filter { it.id != "pick@geo.net" }
     if (x.isEmpty()) toast("No extensions")
-    else list("Extensions", x.map { (it.metaData.name ?: it.id) + if (it.metaData.enabled) " (on)" else " (off)" }) { i ->
+    else list("Extensions", x.map { (it.metaData.name ?: it.id) + if (it.metaData.enabled) " (on)" else " (off)" }, { i, row -> row.extensionIcon(x[i]) }) { i ->
       val e = x[i]
       val c = runtime.webExtensionController
       list("Extension", listOf(if (e.metaData.enabled) "Disable" else "Enable", "Remove", "Open popup", "Settings page")) { a ->

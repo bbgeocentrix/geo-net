@@ -79,6 +79,10 @@ private fun MainActivity.showTabList() {
   tabs.toList().forEach { t ->
     val row = tabItem(t, true) { d.dismiss(); showTabList() }
     row.setOnClickListener { d.dismiss(); show(tabs.indexOf(t)) }
+    val icon = android.widget.ImageView(this)
+    if (!t.private && t.url.startsWith("http")) showSiteImage(icon, t.url) else icon.setImageResource(R.drawable.ic_public)
+    val size = (28 * resources.displayMetrics.density).toInt()
+    (row as? LinearLayout)?.addView(icon, 0, LinearLayout.LayoutParams(size, size))
     box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
   }
   d.show()

@@ -159,7 +159,7 @@ fun MainActivity.arrangeTop(top: LinearLayout) {
   val names = (order("top_order", topNames) + "Address" + "Menu").distinct().toMutableList()
   names.removeAll(listOf("Extensions", "Passkeys and passwords"))
   val at = names.indexOf("Reload").let { if (it < 0) names.indexOf("Menu") else it + 1 }
-  names.addAll(at, listOf("Extensions", "Passkeys and passwords"))
+  names.addAll(at, listOf("Extensions"))
   names.forEach { n ->
     val v = views[n] ?: extra.find { it.name == n }?.let { a -> iconBtn(a.icon, a.name) { a.run() } }
     v?.let { top.addView(it) }

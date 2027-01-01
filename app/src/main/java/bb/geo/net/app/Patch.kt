@@ -33,7 +33,8 @@ fun MainActivity.confirmDownload(r: WebResponse) {
 
 /** One-column scrollable menu. x/y are screen pixels. */
 fun MainActivity.dropdown(
-  items: List<String>, x: Int, y: Int, icons: List<Int>? = null, maxPart: Float = 0.45f, f: (Int) -> Unit
+  items: List<String>, x: Int, y: Int, icons: List<Int>? = null, maxPart: Float = 0.45f,
+  decorate: ((Int, TextView) -> Unit)? = null, f: (Int) -> Unit
 ) {
   val dp = resources.displayMetrics.density
   val screen = resources.displayMetrics
@@ -51,6 +52,7 @@ fun MainActivity.dropdown(
       setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
       setOnClickListener { pop.dismiss(); f(i) }
       if (icons == null) withIcon(label) else setIcon(icons[i])
+      decorate?.invoke(i, this)
     }, LinearLayout.LayoutParams(-1, (44 * dp).toInt()))
   }
   pop.showAtLocation(view, Gravity.NO_GRAVITY,
