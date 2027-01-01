@@ -163,7 +163,7 @@ class DownloadsActivity : Activity() {
     val saved = j.uri
     val d = AlertDialog.Builder(this).setTitle(j.name).setMessage(
       "State: ${j.state}\nCategory: ${category(j)}\nType: ${j.mime}\nDownloaded: ${j.done / 1024} KB\n" +
-      "Total: ${if (j.size > 0) "${j.size / 1024} KB" else "unknown"}\nStarted: ${stamp(j.started)}\nFinished: ${stamp(j.finished)}\nURL: ${j.url}")
+      "Total: ${if (j.size > 0) "${j.size / 1024} KB" else "unknown"}\nStarted: ${stamp(j.started)}\nFinished: ${stamp(j.finished)}")
       .setPositiveButton(if (saved != null) "Open" else if (j.state == "running") "Pause" else "Resume") { _, _ ->
         if (saved != null) send(Intent(Intent.ACTION_VIEW).setDataAndType(saved, j.mime))
         else if (main != null) {

@@ -48,6 +48,7 @@ class MainActivity : Activity() {
   lateinit var view: GeckoView
   lateinit var bar: EditText
   lateinit var prog: ProgressBar
+  var homeOverlay: android.view.View? = null
   var isFull = false
   var detectBtn: ImageButton? = null
   lateinit var tabStrip: HorizontalScrollView
@@ -279,7 +280,7 @@ class MainActivity : Activity() {
     s.progressDelegate = object : GeckoSession.ProgressDelegate {
       override fun onPageStart(session: GeckoSession, url: String) {
         t.url = url; t.secure = false
-        if (tabs.getOrNull(cur) == t) { foundVideos.clear(); clearFoundFiles() }
+        if (tabs.getOrNull(cur) == t) { foundVideos.clear(); clearFoundFiles(); hideHomeOverlay() }
         t.load = 0
         if (tabs.getOrNull(cur) == t) { showAddress(); progressTo(0) }
       }

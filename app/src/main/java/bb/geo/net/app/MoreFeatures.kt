@@ -250,24 +250,35 @@ fun MainActivity.incognitoMenu() {
   }
 }
 
+fun MainActivity.hideHomeOverlay() {
+  homeOverlay?.let {
+    try { (it.parent as? android.view.ViewGroup)?.removeView(it) } catch (_: Exception) {}
+  }
+  homeOverlay = null
+}
+
+/** Home dashboard as content overlay (GeckoView area only). Bars stay visible.
+ *  Automatically hidden when a page starts loading. */
 fun MainActivity.showHomeDashboard() {
-  val d = android.app.Dialog(this, bb.geo.net.app.R.style.GeoTheme)
-  val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 36, 28, 60) }
+  hideHomeOverlay()
+  val root = findViewById<android.view.ViewGroup>(android.R.id.content)?.getChildAt(0) as? android.view.ViewGroup
+    ?: return
+  val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 24, 28, 40) }
   val w = (resources.displayMetrics.widthPixels - 56) / 4
   fun on(k: String) = prefs.getBoolean("home_$k", true)
-  fun open(u: String) { d.dismiss(); go(u) }
-  fun redraw() { d.dismiss(); showHomeDashboard() }
+  fun open(u: String) { hideHomeOverlay(); go(u) }
+  fun redraw() { hideHomeOverlay(); showHomeDashboard() }
   fun label(t: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
-    text = t; textSize = size; setTextColor(color); setPadding(8, 24, 8, 16)
+    text = t; textSize = size; setTextColor(color); setPadding(8, 20, 8, 12)
   }
   fun menuFor(name: String, url: String, remove: () -> Unit) = list(name, listOf("Open", "New tab", "Remove")) {
     when (it) {
       0 -> open(url)
-      1 -> { d.dismiss(); newTab(url) }
+      1 -> { hideHomeOverlay(); newTab(url) }
       2 -> { remove(); redraw() }
     }
   }
-  col.addView(label(prefs.getString("home_title", null) ?: "GEO-NET Home", 24f, NEON))
+  col.addView(label(prefs.getString("home_title", null) ?: "GEO-NET Home", 22f, NEON))
   val search = EditText(this).apply {
     hint = "Search or URL"; setSingleLine(); background = glassDrawable(48f); setPadding(32, 24, 32, 24)
     setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -285,59 +296,29 @@ fun MainActivity.showHomeDashboard() {
       }.setPositiveButton("Done") { _, _ -> redraw() }.showIcons()
   })
 
-  if (on("shortcuts")) col.addView(label("Shortcuts", 18f, NEON))
-  val saved = prefs.getString("shortcuts", null) ?: listOf(
-    "Google\thttps://www.google.com", "YouTube\thttps://www.youtube.com",
-    "DuckDuckGo\thttps://duckduckgo.com", "Wikipedia\thttps://wikipedia.org",
-    "GitHub\thttps://github.com", "X\thttps://x.com").joinToString("\n")
-  val shortcuts = saved.split("\n").filter { it.contains("\t") }
-  fun store(l: List<String>) = prefs.edit().putString("shortcuts", l.joinToString("\n")).apply()
-  val grid = GridLayout(this).apply { columnCount = 4 }
-  fun place(v: android.view.View) = grid.addView(v, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
-  shortcuts.forEach { line ->
-    val name = line.substringBefore("\t"); val url = line.substringAfter("\t")
-    place(siteTile(name, url).apply {
-      setOnClickListener { open(url) }
-      setOnLongClickListener {
-        list(name, listOf("Open", "New tab", "Edit title and address", "Change image", "Remove", "Select to delete")) {
-          when (it) {
-            0 -> open(url)
-            1 -> { d.dismiss(); newTab(url) }
-            2 -> shortcutDialog(name, url) { n, u -> store(shortcuts.map { s -> if (s == line) "$n\t$u" else s }); redraw() }
-            3 -> { d.dismiss(); pickShortcutImage(url) }
-            4 -> { store(shortcuts - line); redraw() }
-            5 -> pickMany("Delete shortcuts", shortcuts.map { s -> s.substringBefore("\t") }, shortcuts.indexOf(line)) { x ->
-              store(shortcuts.filterIndexed { n, _ -> n !in x }); redraw() }
-          }
-        }
-        true
-      }
-    })
-  }
-  place(siteTile("Add", null).apply {
-    setOnClickListener { if (!prefs.contains("shortcuts")) store(shortcuts)
-    saveDialog("shortcuts") { redraw() } }
-  })
-  if (on("shortcuts")) col.addView(grid)
-
-  fun links(title: String, urls: List<String>, key: String) {
-    col.addView(label(title, 18f, NEON))
-    if (urls.isEmpty()) col.addView(label("Nothing here yet", 13f, Color.GRAY))
-    urls.forEach { u ->
-      val host = Uri.parse(u).host ?: u
-      col.addView(label("$host\n${u.take(60)}", 14f).apply {
-        setOnClickListener { open(u) }
+  if (on("shortcuts")) {
+    col.addView(label("Shortcuts", 18f, NEON))
+    val grid = GridLayout(this).apply { columnCount = 4 }
+    val saved = prefs.getString("shortcuts", null) ?: listOf(
+      "Google\thttps://www.google.com", "YouTube\thttps://www.youtube.com",
+      "DuckDuckGo\thttps://duckduckgo.com", "Wikipedia\thttps://en.wikipedia.org"
+    ).joinToString("\n")
+    saved.split("\n").filter { it.isNotBlank() }.forEach { line ->
+      val parts = line.split("\t", limit = 2)
+      val name = parts.getOrNull(0) ?: "Site"
+      val url = parts.getOrNull(1) ?: return@forEach
+      grid.addView(siteTile(name, url).apply {
+        setOnClickListener { open(url) }
         setOnLongClickListener {
-          menuFor(host, u) { prefs.edit().putString(key, (items(key) - u).joinToString("\n")).apply() }
-          true
+          menuFor(name, url) {
+            val left = saved.split("\n").filter { it != line }.joinToString("\n")
+            prefs.edit().putString("shortcuts", left).apply()
+          }; true
         }
-      })
+      }, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
     }
+    col.addView(grid)
   }
-  col.addView(styledButton("Rename home") {
-    ask("Home title") { if (it.isNotEmpty()) { prefs.edit().putString("home_title", it).apply(); redraw() } }
-  })
-  col.addView(styledButton("Add bookmark") { saveDialog("marks") { redraw() } })
   if (on("marks")) {
     col.addView(label("Bookmarks", 18f, NEON))
     val marks = GridLayout(this).apply { columnCount = 4 }
@@ -350,12 +331,38 @@ fun MainActivity.showHomeDashboard() {
     }
     col.addView(marks)
   }
-  if (on("history") && !tab.private) links("Recent", items("history").take(12), "history")
+  if (on("history") && !tab.private) {
+    // reuse existing links helper if present in scope
+    try {
+      // simplified recent list
+      col.addView(label("Recent", 18f, NEON))
+      items("history").take(12).forEach { u ->
+        col.addView(TextView(this).apply {
+          text = prefs.getString("title_$u", null) ?: u.take(60)
+          setTextColor(Color.LTGRAY); textSize = 14f; setPadding(12, 10, 12, 10)
+          setOnClickListener { open(u) }
+        })
+      }
+    } catch (_: Exception) {}
+  }
 
-  d.setContentView(ScrollView(this).apply {
-    setBackgroundColor(Color.parseColor("#080808")); addView(col)
-  })
-  d.show()
+  val scroll = ScrollView(this).apply {
+    setBackgroundColor(Color.parseColor("#F0080808"))
+    addView(col)
+  }
+  // Overlay only over the GeckoView area: insert before bottom bar (last child is bottom bar)
+  val lp = LinearLayout.LayoutParams(-1, 0, 1f)
+  // Find GeckoView index and place overlay as sibling covering content
+  var idx = -1
+  for (i in 0 until root.childCount) {
+    if (root.getChildAt(i) is org.mozilla.geckoview.GeckoView) { idx = i; break }
+  }
+  if (idx >= 0) {
+    root.addView(scroll, idx + 1, lp)
+  } else {
+    root.addView(scroll, lp)
+  }
+  homeOverlay = scroll
 }
 
 fun MainActivity.showErrorPage(message: String, url: String) {

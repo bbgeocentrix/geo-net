@@ -2,6 +2,7 @@ package bb.geo.net.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.*
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -114,6 +115,56 @@ class ViewerActivity : Activity() {
         }
       }
     } catch (_: Throwable) { Toast.makeText(this, "Can't open this file", Toast.LENGTH_LONG).show(); finish() }
+  }
+
+
+  override fun onCreateOptionsMenu(menu: Menu): Boolean {
+    val kind = intent.getStringExtra("kind") ?: "txt"
+    when (kind) {
+      "image" -> {
+        menu.add(0, 1, 0, "Share")
+        menu.add(0, 2, 0, "Open with")
+        menu.add(0, 3, 0, "Set wallpaper")
+        menu.add(0, 4, 0, "Copy")
+      }
+      "pdf", "html", "txt", "doc" -> {
+        menu.add(0, 1, 0, "Share")
+        menu.add(0, 2, 0, "Open with")
+        menu.add(0, 5, 0, "Find in page")
+        menu.add(0, 6, 0, "Copy all text")
+      }
+      else -> {
+        menu.add(0, 1, 0, "Share")
+        menu.add(0, 2, 0, "Open with")
+      }
+    }
+    return true
+  }
+
+  override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    val uri = intent.data ?: return false
+    val name = intent.getStringExtra("name") ?: "file"
+    val mime = contentResolver.getType(uri) ?: "*/*"
+    when (item.itemId) {
+      1 -> startActivity(Intent.createChooser(
+        Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+      2 -> startActivity(Intent.createChooser(
+        Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with"))
+      3 -> try {
+        val bmp = android.graphics.BitmapFactory.decodeStream(contentResolver.openInputStream(uri))
+        android.app.WallpaperManager.getInstance(this).setBitmap(bmp)
+        Toast.makeText(this, "Wallpaper set", Toast.LENGTH_SHORT).show()
+      } catch (_: Exception) { Toast.makeText(this, "Failed", Toast.LENGTH_SHORT).show() }
+      4 -> try {
+        val cr = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cr.setPrimaryClip(android.content.ClipData.newUri(contentResolver, name, uri))
+        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+      } catch (_: Exception) {}
+      5, 6 -> Toast.makeText(this, "Use long-press select in text view", Toast.LENGTH_SHORT).show()
+    }
+    return true
   }
 
   override fun onDestroy() { pdf?.close(); super.onDestroy() }
