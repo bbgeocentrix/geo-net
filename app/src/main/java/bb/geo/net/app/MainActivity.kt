@@ -49,7 +49,7 @@ class MainActivity : Activity() {
   lateinit var bar: EditText
   lateinit var prog: ProgressBar
   var homeOverlay: android.view.View? = null
-  lateinit var contentFrame: android.widget.FrameLayout
+  var contentFrame: android.widget.FrameLayout? = null
   var isFull = false
   var detectBtn: ImageButton? = null
   lateinit var tabStrip: HorizontalScrollView
@@ -253,9 +253,10 @@ class MainActivity : Activity() {
       false
     }
     // Frame over GeckoView only: home dashboard overlays content, bars stay visible.
-    contentFrame = android.widget.FrameLayout(this)
-    contentFrame.addView(view, android.widget.FrameLayout.LayoutParams(-1, -1))
-    root.addView(contentFrame, LinearLayout.LayoutParams(-1, 0, 1f))
+    val frame = android.widget.FrameLayout(this)
+    frame.addView(view, android.widget.FrameLayout.LayoutParams(-1, -1))
+    contentFrame = frame
+    root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
     root.addView(bottomBar(), LinearLayout.LayoutParams(-1, -2))
     setContentView(root)

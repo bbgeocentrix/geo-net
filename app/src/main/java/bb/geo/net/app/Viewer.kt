@@ -236,9 +236,14 @@ class ViewerActivity : Activity() {
                     val full = textView!!.text.toString()
                     val idx = full.indexOf(q, ignoreCase = true)
                     if (idx >= 0) {
+                      val spanned = android.text.SpannableString(full)
+                      spanned.setSpan(
+                        android.text.style.BackgroundColorSpan(0xFFFFEB3B.toInt()),
+                        idx, idx + q.length,
+                        android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      textView!!.text = spanned
                       textView!!.requestFocus()
-                      textView!!.setSelection(idx, idx + q.length)
-                      Toast.makeText(this, "Found", Toast.LENGTH_SHORT).show()
+                      Toast.makeText(this, "Found at $idx", Toast.LENGTH_SHORT).show()
                     } else Toast.makeText(this, "Not found", Toast.LENGTH_SHORT).show()
                   }
                   else -> Toast.makeText(this, "Find not available for this type", Toast.LENGTH_SHORT).show()

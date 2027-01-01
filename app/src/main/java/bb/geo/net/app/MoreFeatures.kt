@@ -261,7 +261,7 @@ fun MainActivity.hideHomeOverlay() {
  *  Auto-hides when a real page (http/https) starts loading. */
 fun MainActivity.showHomeDashboard() {
   hideHomeOverlay()
-  if (!::contentFrame.isInitialized) return
+  val frame = contentFrame ?: return
 
   val col = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
@@ -379,7 +379,7 @@ fun MainActivity.showHomeDashboard() {
     isFocusable = true
   }
 
-  contentFrame.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
+  frame.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
   homeOverlay = scroll
 }
 
