@@ -2,6 +2,7 @@ package bb.geo.net.app
 
 import android.app.Dialog
 import android.content.*
+import android.content.ClipboardManager
 import android.graphics.*
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
