@@ -49,6 +49,7 @@ class MainActivity : Activity() {
   lateinit var bar: EditText
   lateinit var prog: ProgressBar
   var homeOverlay: android.view.View? = null
+  lateinit var contentFrame: android.widget.FrameLayout
   var isFull = false
   var detectBtn: ImageButton? = null
   lateinit var tabStrip: HorizontalScrollView
@@ -251,7 +252,10 @@ class MainActivity : Activity() {
       }
       false
     }
-    root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+    // Frame over GeckoView only: home dashboard overlays content, bars stay visible.
+    contentFrame = android.widget.FrameLayout(this)
+    contentFrame.addView(view, android.widget.FrameLayout.LayoutParams(-1, -1))
+    root.addView(contentFrame, LinearLayout.LayoutParams(-1, 0, 1f))
 
     root.addView(bottomBar(), LinearLayout.LayoutParams(-1, -2))
     setContentView(root)
@@ -280,7 +284,11 @@ class MainActivity : Activity() {
     s.progressDelegate = object : GeckoSession.ProgressDelegate {
       override fun onPageStart(session: GeckoSession, url: String) {
         t.url = url; t.secure = false
-        if (tabs.getOrNull(cur) == t) { foundVideos.clear(); clearFoundFiles(); hideHomeOverlay() }
+        if (tabs.getOrNull(cur) == t) {
+          foundVideos.clear(); clearFoundFiles()
+          // Keep home visible for about:blank / empty; hide only on real navigation.
+          if (url.isNotEmpty() && !url.startsWith("about:")) hideHomeOverlay()
+        }
         t.load = 0
         if (tabs.getOrNull(cur) == t) { showAddress(); progressTo(0) }
       }

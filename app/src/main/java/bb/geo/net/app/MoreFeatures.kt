@@ -257,16 +257,22 @@ fun MainActivity.hideHomeOverlay() {
   homeOverlay = null
 }
 
-/** Home dashboard as content overlay (GeckoView area only). Bars stay visible.
- *  Automatically hidden when a page starts loading. */
+/** Home dashboard over the GeckoView only. Top/bottom bars stay visible.
+ *  Auto-hides when a real page (http/https) starts loading. */
 fun MainActivity.showHomeDashboard() {
   hideHomeOverlay()
-  val root = findViewById<android.view.ViewGroup>(android.R.id.content)?.getChildAt(0) as? android.view.ViewGroup
-    ?: return
-  val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 24, 28, 40) }
+  if (!::contentFrame.isInitialized) return
+
+  val col = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(28, 24, 28, 40)
+  }
   val w = (resources.displayMetrics.widthPixels - 56) / 4
   fun on(k: String) = prefs.getBoolean("home_$k", true)
-  fun open(u: String) { hideHomeOverlay(); go(u) }
+  fun open(u: String) {
+    hideHomeOverlay()
+    if (u.isNotBlank()) go(u)
+  }
   fun redraw() { hideHomeOverlay(); showHomeDashboard() }
   fun label(t: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
     text = t; textSize = size; setTextColor(color); setPadding(8, 20, 8, 12)
@@ -278,15 +284,25 @@ fun MainActivity.showHomeDashboard() {
       2 -> { remove(); redraw() }
     }
   }
+
   col.addView(label(prefs.getString("home_title", null) ?: "GEO-NET Home", 22f, NEON))
+
   val search = EditText(this).apply {
-    hint = "Search or URL"; setSingleLine(); background = glassDrawable(48f); setPadding(32, 24, 32, 24)
-    setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+    hint = "Search or URL"
+    setSingleLine()
+    background = glassDrawable(48f)
+    setPadding(32, 24, 32, 24)
+    setTextColor(Color.WHITE)
+    setHintTextColor(Color.GRAY)
     imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
     setOnEditorActionListener { v, _, _ -> open(v.text.toString()); true }
   }
   engineEnds(search) { open(it) }
-  if (on("search")) { col.addView(search); col.addView(homeSearchExtras(search) { open(it) }) }
+  if (on("search")) {
+    col.addView(search)
+    col.addView(homeSearchExtras(search) { open(it) })
+  }
+
   col.addView(styledButton("Customize home") {
     val keys = arrayOf("search", "shortcuts", "marks", "history")
     val checked = BooleanArray(keys.size) { on(keys[it]) }
@@ -299,10 +315,13 @@ fun MainActivity.showHomeDashboard() {
   if (on("shortcuts")) {
     col.addView(label("Shortcuts", 18f, NEON))
     val grid = GridLayout(this).apply { columnCount = 4 }
-    val saved = prefs.getString("shortcuts", null) ?: listOf(
-      "Google\thttps://www.google.com", "YouTube\thttps://www.youtube.com",
-      "DuckDuckGo\thttps://duckduckgo.com", "Wikipedia\thttps://en.wikipedia.org"
+    val defaultShortcuts = listOf(
+      "Google\thttps://www.google.com",
+      "YouTube\thttps://www.youtube.com",
+      "DuckDuckGo\thttps://duckduckgo.com",
+      "Wikipedia\thttps://en.wikipedia.org"
     ).joinToString("\n")
+    val saved = prefs.getString("shortcuts", null) ?: defaultShortcuts
     saved.split("\n").filter { it.isNotBlank() }.forEach { line ->
       val parts = line.split("\t", limit = 2)
       val name = parts.getOrNull(0) ?: "Site"
@@ -313,12 +332,14 @@ fun MainActivity.showHomeDashboard() {
           menuFor(name, url) {
             val left = saved.split("\n").filter { it != line }.joinToString("\n")
             prefs.edit().putString("shortcuts", left).apply()
-          }; true
+          }
+          true
         }
       }, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
     }
     col.addView(grid)
   }
+
   if (on("marks")) {
     col.addView(label("Bookmarks", 18f, NEON))
     val marks = GridLayout(this).apply { columnCount = 4 }
@@ -326,42 +347,39 @@ fun MainActivity.showHomeDashboard() {
       val t = prefs.getString("title_$u", null) ?: Uri.parse(u).host ?: u
       marks.addView(siteTile(t, u).apply {
         setOnClickListener { open(u) }
-        setOnLongClickListener { menuFor(t, u) { prefs.edit().putString("marks", (items("marks") - u).joinToString("\n")).apply() }; true }
+        setOnLongClickListener {
+          menuFor(t, u) {
+            prefs.edit().putString("marks", (items("marks") - u).joinToString("\n")).apply()
+          }
+          true
+        }
       }, GridLayout.LayoutParams().apply { width = w - 12; setMargins(6, 6, 6, 6) })
     }
     col.addView(marks)
   }
-  if (on("history") && !tab.private) {
-    // reuse existing links helper if present in scope
-    try {
-      // simplified recent list
-      col.addView(label("Recent", 18f, NEON))
-      items("history").take(12).forEach { u ->
-        col.addView(TextView(this).apply {
-          text = prefs.getString("title_$u", null) ?: u.take(60)
-          setTextColor(Color.LTGRAY); textSize = 14f; setPadding(12, 10, 12, 10)
-          setOnClickListener { open(u) }
-        })
-      }
-    } catch (_: Exception) {}
+
+  if (on("history") && tabs.isNotEmpty() && !tab.private) {
+    col.addView(label("Recent", 18f, NEON))
+    items("history").take(12).forEach { u ->
+      col.addView(TextView(this).apply {
+        text = prefs.getString("title_$u", null) ?: u.take(60)
+        setTextColor(Color.LTGRAY)
+        textSize = 14f
+        setPadding(12, 10, 12, 10)
+        setOnClickListener { open(u) }
+      })
+    }
   }
 
   val scroll = ScrollView(this).apply {
-    setBackgroundColor(Color.parseColor("#F0080808"))
+    // Fully opaque dark so content is readable over GeckoView
+    setBackgroundColor(Color.parseColor("#FF080808"))
     addView(col)
+    isClickable = true
+    isFocusable = true
   }
-  // Overlay only over the GeckoView area: insert before bottom bar (last child is bottom bar)
-  val lp = LinearLayout.LayoutParams(-1, 0, 1f)
-  // Find GeckoView index and place overlay as sibling covering content
-  var idx = -1
-  for (i in 0 until root.childCount) {
-    if (root.getChildAt(i) is org.mozilla.geckoview.GeckoView) { idx = i; break }
-  }
-  if (idx >= 0) {
-    root.addView(scroll, idx + 1, lp)
-  } else {
-    root.addView(scroll, lp)
-  }
+
+  contentFrame.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
   homeOverlay = scroll
 }
 

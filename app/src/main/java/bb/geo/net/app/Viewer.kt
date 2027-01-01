@@ -1,6 +1,7 @@
 package bb.geo.net.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.*
@@ -59,113 +60,202 @@ fun ImageView.thumb(c: Context, uri: Uri?, kind: String) {
   }.start()
 }
 
-/** Built-in viewer for video, audio, image, html, text and PDF. */
+/** Built-in viewer for video, audio, image, html, text and PDF.
+ *  Tools button shows category options (images / documents). */
 class ViewerActivity : Activity() {
   private var pdf: PdfRenderer? = null
+  private var textBody: String = ""
+  private var web: WebView? = null
+  private var textView: TextView? = null
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     val uri = intent.data ?: return finish()
-    title = intent.getStringExtra("name")
-    val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); fitsSystemWindows = true }
+    val name = intent.getStringExtra("name") ?: "file"
+    val kind = intent.getStringExtra("kind") ?: "txt"
+    title = name
+
+    val root = FrameLayout(this).apply {
+      setBackgroundColor(Color.BLACK)
+      fitsSystemWindows = true
+    }
     setContentView(root)
+
+    // Top tools bar (in-viewer tools options, not system OptionsMenu)
+    val toolsBar = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      setBackgroundColor(Color.parseColor("#CC101010"))
+      setPadding(16, 24, 16, 16)
+      gravity = Gravity.CENTER_VERTICAL
+    }
+    toolsBar.addView(TextView(this).apply {
+      text = name.take(28)
+      setTextColor(Color.WHITE)
+      textSize = 15f
+      setPadding(8, 0, 8, 0)
+      layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    })
+    fun toolBtn(label: String, action: () -> Unit) = Button(this).apply {
+      text = label
+      textSize = 12f
+      setTextColor(Color.WHITE)
+      setBackgroundColor(Color.parseColor("#2F8CFF"))
+      setPadding(20, 8, 20, 8)
+      setOnClickListener { action() }
+    }
+    toolsBar.addView(toolBtn("Tools") { showTools(kind, uri, name) })
+    toolsBar.addView(toolBtn("Close") { finish() })
+    root.addView(toolsBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+
+    val content = FrameLayout(this)
+    root.addView(content, FrameLayout.LayoutParams(-1, -1).apply {
+      topMargin = (56 * resources.displayMetrics.density).toInt()
+    })
+
     try {
-      when (val kind = intent.getStringExtra("kind") ?: "txt") {
+      when (kind) {
         "video", "audio" -> {
           val v = VideoView(this)
-          if (kind == "audio") root.addView(ImageView(this).apply { thumb(context, uri, kind) }, FrameLayout.LayoutParams(600, 600, Gravity.CENTER))
-          root.addView(v, FrameLayout.LayoutParams(-1, if (kind == "audio") 300 else -1, if (kind == "audio") Gravity.BOTTOM else Gravity.CENTER))
-          mediaControls(root, v)
-          val mc = MediaController(this); mc.setAnchorView(v); v.setMediaController(mc)
+          if (kind == "audio") {
+            content.addView(ImageView(this).apply { thumb(context, uri, kind) },
+              FrameLayout.LayoutParams(600, 600, Gravity.CENTER))
+          }
+          content.addView(v, FrameLayout.LayoutParams(-1, if (kind == "audio") 300 else -1,
+            if (kind == "audio") Gravity.BOTTOM else Gravity.CENTER))
+          mediaControls(content, v)
+          val mc = MediaController(this)
+          mc.setAnchorView(v)
+          v.setMediaController(mc)
           v.setOnPreparedListener { v.start(); mc.show(0) }
           v.setVideoURI(uri)
         }
-        "image" -> root.addView(ImageView(this).apply {
+        "image" -> content.addView(ImageView(this).apply {
           setImageDrawable(ImageDecoder.decodeDrawable(ImageDecoder.createSource(contentResolver, uri)) { d, info, _ ->
             d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 2048))
           }.also { (it as? android.graphics.drawable.Animatable)?.start() })
+          scaleType = ImageView.ScaleType.FIT_CENTER
         })
         "pdf" -> {
-          val r = PdfRenderer(contentResolver.openFileDescriptor(uri, "r")!!); pdf = r
+          val r = PdfRenderer(contentResolver.openFileDescriptor(uri, "r")!!)
+          pdf = r
           val width = resources.displayMetrics.widthPixels
-          root.addView(ListView(this).apply {
+          content.addView(ListView(this).apply {
             adapter = object : BaseAdapter() {
               override fun getCount() = r.pageCount
               override fun getItem(i: Int) = i
               override fun getItemId(i: Int) = i.toLong()
               override fun getView(i: Int, old: View?, parent: ViewGroup): View =
-                ((old as? ImageView) ?: ImageView(this@ViewerActivity).apply { adjustViewBounds = true }).apply { setImageBitmap(pdfPage(r, i, width)) }
+                ((old as? ImageView) ?: ImageView(this@ViewerActivity).apply { adjustViewBounds = true })
+                  .apply { setImageBitmap(pdfPage(r, i, width)) }
             }
           })
         }
         else -> {
-          // Text is capped at 1 MB; downloaded HTML runs with scripts off.
           val bytes = contentResolver.openInputStream(uri)!!.use { s ->
             val buf = ByteArray(1_048_576); var n = 0
-            while (n < buf.size) { val k = s.read(buf, n, buf.size - n); if (k < 0) break; n += k }
+            while (n < buf.size) {
+              val k = s.read(buf, n, buf.size - n)
+              if (k < 0) break
+              n += k
+            }
             buf.copyOf(n)
           }
-          val text = String(bytes)
-          if (kind == "html") root.addView(WebView(this).apply {
-            settings.javaScriptEnabled = false; settings.allowFileAccess = false
-            loadDataWithBaseURL(null, text, "text/html", "utf-8", null)
-          }) else root.addView(ScrollView(this).apply {
-            addView(TextView(context).apply { this.text = text; setTextColor(Color.WHITE); setPadding(32, 32, 32, 32); setTextIsSelectable(true) })
-          })
+          textBody = String(bytes)
+          if (kind == "html") {
+            web = WebView(this).apply {
+              settings.javaScriptEnabled = false
+              settings.allowFileAccess = false
+              loadDataWithBaseURL(null, textBody, "text/html", "utf-8", null)
+            }
+            content.addView(web)
+          } else {
+            textView = TextView(this).apply {
+              text = textBody
+              setTextColor(Color.WHITE)
+              setPadding(32, 32, 32, 32)
+              setTextIsSelectable(true)
+            }
+            content.addView(ScrollView(this).apply { addView(textView) })
+          }
         }
       }
-    } catch (_: Throwable) { Toast.makeText(this, "Can't open this file", Toast.LENGTH_LONG).show(); finish() }
-  }
-
-
-  override fun onCreateOptionsMenu(menu: Menu): Boolean {
-    val kind = intent.getStringExtra("kind") ?: "txt"
-    when (kind) {
-      "image" -> {
-        menu.add(0, 1, 0, "Share")
-        menu.add(0, 2, 0, "Open with")
-        menu.add(0, 3, 0, "Set wallpaper")
-        menu.add(0, 4, 0, "Copy")
-      }
-      "pdf", "html", "txt", "doc" -> {
-        menu.add(0, 1, 0, "Share")
-        menu.add(0, 2, 0, "Open with")
-        menu.add(0, 5, 0, "Find in page")
-        menu.add(0, 6, 0, "Copy all text")
-      }
-      else -> {
-        menu.add(0, 1, 0, "Share")
-        menu.add(0, 2, 0, "Open with")
-      }
+    } catch (_: Throwable) {
+      Toast.makeText(this, "Can't open this file", Toast.LENGTH_LONG).show()
+      finish()
     }
-    return true
   }
 
-  override fun onOptionsItemSelected(item: MenuItem): Boolean {
-    val uri = intent.data ?: return false
-    val name = intent.getStringExtra("name") ?: "file"
+  /** Category tools options inside the viewer (not system Options menu). */
+  private fun showTools(kind: String, uri: Uri, name: String) {
     val mime = contentResolver.getType(uri) ?: "*/*"
-    when (item.itemId) {
-      1 -> startActivity(Intent.createChooser(
-        Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
-          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
-      2 -> startActivity(Intent.createChooser(
-        Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with"))
-      3 -> try {
-        val bmp = android.graphics.BitmapFactory.decodeStream(contentResolver.openInputStream(uri))
-        android.app.WallpaperManager.getInstance(this).setBitmap(bmp)
-        Toast.makeText(this, "Wallpaper set", Toast.LENGTH_SHORT).show()
-      } catch (_: Exception) { Toast.makeText(this, "Failed", Toast.LENGTH_SHORT).show() }
-      4 -> try {
-        val cr = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        cr.setPrimaryClip(android.content.ClipData.newUri(contentResolver, name, uri))
-        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
-      } catch (_: Exception) {}
-      5, 6 -> Toast.makeText(this, "Use long-press select in text view", Toast.LENGTH_SHORT).show()
+    val items = when (kind) {
+      "image" -> listOf("Share", "Open with", "Set wallpaper", "Copy", "Info")
+      "pdf", "html", "txt", "doc" -> listOf("Share", "Open with", "Find in page", "Copy all text", "Info")
+      "video", "audio" -> listOf("Share", "Open with", "Info")
+      else -> listOf("Share", "Open with", "Info")
     }
-    return true
+    AlertDialog.Builder(this)
+      .setTitle("Tools · $kind")
+      .setItems(items.toTypedArray()) { _, i ->
+        when (items[i]) {
+          "Share" -> startActivity(Intent.createChooser(
+            Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+          "Open with" -> startActivity(Intent.createChooser(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with"))
+          "Set wallpaper" -> try {
+            val bmp = BitmapFactory.decodeStream(contentResolver.openInputStream(uri))
+            android.app.WallpaperManager.getInstance(this).setBitmap(bmp)
+            Toast.makeText(this, "Wallpaper set", Toast.LENGTH_SHORT).show()
+          } catch (_: Exception) {
+            Toast.makeText(this, "Failed", Toast.LENGTH_SHORT).show()
+          }
+          "Copy" -> try {
+            val cr = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cr.setPrimaryClip(android.content.ClipData.newUri(contentResolver, name, uri))
+            Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+          } catch (_: Exception) {}
+          "Copy all text" -> {
+            val body = textBody.ifEmpty { textView?.text?.toString() ?: "" }
+            if (body.isNotEmpty()) {
+              val cr = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+              cr.setPrimaryClip(android.content.ClipData.newPlainText("text", body))
+              Toast.makeText(this, "Text copied", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(this, "No text", Toast.LENGTH_SHORT).show()
+          }
+          "Find in page" -> {
+            val input = EditText(this).apply { hint = "Find text"; setSingleLine() }
+            AlertDialog.Builder(this).setTitle("Find in page").setView(input)
+              .setPositiveButton("Find") { _, _ ->
+                val q = input.text.toString()
+                if (q.isEmpty()) return@setPositiveButton
+                when {
+                  web != null -> web!!.findAllAsync(q)
+                  textView != null -> {
+                    val full = textView!!.text.toString()
+                    val idx = full.indexOf(q, ignoreCase = true)
+                    if (idx >= 0) {
+                      textView!!.requestFocus()
+                      textView!!.setSelection(idx, idx + q.length)
+                      Toast.makeText(this, "Found", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(this, "Not found", Toast.LENGTH_SHORT).show()
+                  }
+                  else -> Toast.makeText(this, "Find not available for this type", Toast.LENGTH_SHORT).show()
+                }
+              }.setNegativeButton("Cancel", null).show()
+          }
+          "Info" -> AlertDialog.Builder(this)
+            .setTitle(name)
+            .setMessage("Type: $kind\nMIME: $mime\nURI: ${uri.toString().take(120)}")
+            .setPositiveButton("OK", null).show()
+        }
+      }.show()
   }
 
-  override fun onDestroy() { pdf?.close(); super.onDestroy() }
+  override fun onDestroy() {
+    pdf?.close()
+    web?.destroy()
+    super.onDestroy()
+  }
 }
