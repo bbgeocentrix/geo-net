@@ -1,8 +1,8 @@
-name: Build APK
+name: Build all
 on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -39,8 +39,99 @@ jobs:
             done
           done
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android
+          path: |
+            dist/*
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, package-manager-cache: false }
+      - run: npm install
+      - run: npx electron-builder --publish never
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.zip
+            desktop/dist/*.dmg
+  ios:
+    runs-on: macos-latest
+    env:
+      P12: ${{ secrets.IOS_P12_BASE64 }}
+      P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+      PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+      BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'bb.geo.net.app' }}
+      TAG: v5.0-${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build unsigned IPA
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project GeoNet.xcodeproj -scheme GeoNet -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload ../dist
+          cp -R build/Build/Products/Release-iphoneos/GeoNet.app Payload/
+          zip -qr ../dist/GEO-NET-unsigned.ipa Payload
+          echo "Unsigned build. See ios/INSTALL.md" > ../notes.md
+      - name: Sign (only when the secrets exist)
+        if: env.P12 != '' && env.PROFILE != ''
+        working-directory: ios
+        run: |
+          echo "$P12" | base64 -d > cert.p12
+          echo "$PROFILE" | base64 -d > Payload/GeoNet.app/embedded.mobileprovision
+          security cms -D -i Payload/GeoNet.app/embedded.mobileprovision > profile.plist
+          plutil -extract Entitlements xml1 -o ent.plist profile.plist
+          security create-keychain -p ci build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import cert.p12 -k build.keychain -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain > /dev/null
+          security list-keychains -d user -s build.keychain login.keychain-db
+          ID=$(security find-identity -v -p codesigning build.keychain | awk 'NR==1{print $2}')
+          codesign -f -s "$ID" --entitlements ent.plist Payload/GeoNet.app
+          codesign --verify --strict Payload/GeoNet.app
+          zip -qr ../dist/GEO-NET-signed.ipa Payload
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          cat > ../dist/manifest.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>items</key><array><dict>
+          <key>assets</key><array><dict><key>kind</key><string>software-package</string>
+          <key>url</key><string>$BASE/GEO-NET-signed.ipa</string></dict></array>
+          <key>metadata</key><dict><key>bundle-identifier</key><string>$BUNDLE_ID</string>
+          <key>bundle-version</key><string>1.0</string><key>kind</key><string>software</string>
+          <key>title</key><string>GEO-NET</string></dict>
+          </dict></array></dict></plist>
+          PLIST
+          printf 'Install (Ad Hoc profile): open this in Safari on the iPhone\n\n```\nitms-services://?action=download-manifest&url=%s/manifest.plist\n```\n' "$BASE" > ../notes.md
+      - run: cp notes.md dist/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ios
+          path: |
+            dist/*
+  release:
+    needs: [android, desktop, ios]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { path: dist, merge-multiple: true }
+      - run: |
+          touch dist/notes.md
+          mv dist/notes.md notes.md
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: v5.0-${{ github.run_number }}
           files: dist/*
-          fail_on_unmatched_files: true
+          body_path: notes.md
