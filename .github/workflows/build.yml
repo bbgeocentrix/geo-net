@@ -5,10 +5,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: '9.4.1' }
       - name: Restore signing key
         env:
@@ -24,11 +24,23 @@ jobs:
             grep '^e:' build.log | sed 's/^/::error::/'
             exit 1
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: build-log, path: build.log }
-      - run: cp app/build/outputs/apk/release/app-release.apk GEO-NET-arm64.apk
-      - name: Check arm64 ABI
-        run: for a in arm64-v8a; do unzip -l GEO-NET-arm64.apk | grep -q "lib/$a/" || { echo "Missing $a"; exit 1; }; done
-      - uses: softprops/action-gh-release@v2
-        with: { tag_name: 'v5.0-${{ github.run_number }}', files: GEO-NET-arm64.apk }
+      - name: Collect and check APKs
+        run: |
+          mkdir dist
+          for a in arm64-v8a armeabi-v7a x86_64 universal; do
+            cp app/build/outputs/apk/release/app-$a-release.apk dist/GEO-NET-$a.apk
+          done
+          for a in arm64-v8a armeabi-v7a x86_64; do
+            for f in dist/GEO-NET-$a.apk dist/GEO-NET-universal.apk; do
+              unzip -l $f | grep "lib/$a/" > /dev/null || { echo "::error::Missing $a in $f"; exit 1; }
+            done
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v5.0-${{ github.run_number }}
+          files: dist/*
+          fail_on_unmatched_files: true
