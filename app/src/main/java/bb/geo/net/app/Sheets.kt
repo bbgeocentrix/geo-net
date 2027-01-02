@@ -77,6 +77,8 @@ fun MainActivity.mediaSheet() {
       fun button(label: String, icon: Int, tap: () -> Unit) = buttons.addView(
         line(label, tap).apply { textSize = 12f; gravity = Gravity.CENTER; setIcon(icon) }, LinearLayout.LayoutParams(0, -2, 1f))
       button("Open Online", R.drawable.ic_lock) { d.dismiss(); newTab(f.url, true) }
+      if (f.kind == "stream" && ".mpd" !in f.url.lowercase())
+        button("Download", R.drawable.ic_download) { d.dismiss(); hlsDownload(f.url) }
       if (f.kind != "stream") {
         button("Download", R.drawable.ic_download) { managed(f.url, boost = false) }
         button("Boost", R.drawable.ic_x_rocket) { managed(f.url, boost = true) }

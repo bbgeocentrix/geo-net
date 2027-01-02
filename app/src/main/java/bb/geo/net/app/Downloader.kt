@@ -90,6 +90,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
     busy = true
     DownloadService.keepAlive(act.applicationContext)
     last = System.currentTimeMillis(); lastDone = done; info = "Starting…"
+    if (mime.startsWith("hls/")) { thread { runStream(act) }; return }
     tick = { if (state == "running") Notify.progress(act, notifyId, name, percent, size <= 0, info) }
     thread {
       try {
@@ -230,7 +231,7 @@ object Downloads {
 }
 
 fun MainActivity.managed(url: String, suggested: String? = null, boost: Boolean = true) {
-  if (url.substringBefore('?').lowercase().let { it.endsWith(".m3u8") || it.endsWith(".m3u") }) return hlsDownload(url)
+  if (url.lowercase().contains(".m3u8") || url.substringBefore('?').lowercase().endsWith(".m3u")) return hlsDownload(url)
   val j = Job(url, suggested ?: android.webkit.URLUtil.guessFileName(url, null, null))
   if (tabs.isNotEmpty()) j.referer = tab.url
   j.boost = boost
