@@ -8,11 +8,12 @@
   "devDependencies": { "electron": "45.8.3", "electron-builder": "26.0.12" },
   "build": {
     "appId": "bb.geo.net.desktop",
+    "afterPack": "sign.js",
     "files": ["main.js", "index.html"],
     "win": { "target": ["nsis", "portable", "zip"] },
     "nsis": { "artifactName": "GEO-NET-Setup.${ext}" },
     "portable": { "artifactName": "GEO-NET-Portable.${ext}" },
-    "mac": { "target": ["dmg", "zip"], "identity": "-" },
+    "mac": { "target": ["dmg", "zip"], "identity": null },
     "artifactName": "GEO-NET-${os}-${arch}.${ext}"
   }
 }
