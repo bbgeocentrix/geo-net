@@ -43,7 +43,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
     lastDone = done
     val total = if (size > 0) "$percent% · ${mb(done)} / ${mb(size)}" else mb(done)
     val left = if (size > 0 && speed > 0) " · ${(size - done) / speed / 60}m ${(size - done) / speed % 60}s left" else ""
-    return "$total · ${mb(speed)}/s$left" + if (live > 1) " · $live connections" else ""
+    return "$total · ${mb(speed)}/s (${"%.1f".format(speed * 8 / 1_000_000.0)} Mbps)$left" + if (live > 1) " · $live connections" else ""
   }
   @Synchronized private fun count(n: Int) {
     done += n
@@ -221,6 +221,8 @@ object Downloads {
         o.getString("uri").let { if (it.isNotEmpty()) j.uri = Uri.parse(it) }
         val p = o.getJSONArray("parts")
         for (k in 0 until p.length()) j.parts.add(p.getString(k).split(":").map { it.toLong() }.toLongArray())
+        // Show the real state of restored downloads instead of "Starting".
+        j.info = when (j.state) { "done" -> "Completed"; "paused" -> "Paused · ${j.percent}%"; "failed" -> "Failed"; else -> j.state }
         jobs.add(j)
       }
     } catch (_: Exception) {}
@@ -228,6 +230,7 @@ object Downloads {
 }
 
 fun MainActivity.managed(url: String, suggested: String? = null, boost: Boolean = true) {
+  if (url.substringBefore('?').lowercase().let { it.endsWith(".m3u8") || it.endsWith(".m3u") }) return hlsDownload(url)
   val j = Job(url, suggested ?: android.webkit.URLUtil.guessFileName(url, null, null))
   if (tabs.isNotEmpty()) j.referer = tab.url
   j.boost = boost

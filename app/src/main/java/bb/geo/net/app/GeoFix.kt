@@ -146,7 +146,11 @@ fun android.app.Activity.downloadPlaying() {
   val path = u.substringBefore('?').lowercase()
   when {
     main == null || !u.startsWith("http") -> Toast.makeText(this, "This video can't be downloaded", Toast.LENGTH_SHORT).show()
-    path.endsWith(".m3u8") || path.endsWith(".mpd") || intent.getStringExtra("type").orEmpty().startsWith("application/") ->
+    path.endsWith(".m3u8") || path.endsWith(".m3u") || intent.getStringExtra("type").orEmpty().contains("mpegurl", true) -> {
+      finish()
+      main.hlsDownload(u)
+    }
+    path.endsWith(".mpd") || intent.getStringExtra("type").orEmpty().startsWith("application/") ->
       Toast.makeText(this, "Streaming video (HLS/DASH): direct download not supported", Toast.LENGTH_LONG).show()
     else -> { main.managed(u); Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show() }
   }
