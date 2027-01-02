@@ -48,6 +48,7 @@ fun MainActivity.historySheet(back: Boolean) {
 fun MainActivity.mediaSheet() {
   val files = foundFiles.toList()
   sheet("Detected media and files (${files.size})") { col, d ->
+    col.addView(line("\u21bb Refresh") { d.dismiss(); mediaSheet() })
     col.addView(line("Add bookmark") { d.dismiss(); saveDialog("marks") })
     if (files.isEmpty()) col.addView(line("Nothing detected. Play the media, then open this again.") {})
     // Rebuild the list when new media is detected.
@@ -59,7 +60,7 @@ fun MainActivity.mediaSheet() {
     }, 1500)
     val dp = resources.displayMetrics.density
     val high = ((resources.displayMetrics.widthPixels - 80) * 9 / 16)
-    files.forEach { f ->
+    files.asReversed().forEach { f ->
       val name = Uri.parse(f.url).lastPathSegment ?: f.url
       val ext = name.substringAfterLast('.', "").take(5).uppercase().ifEmpty { "-" }
       val info = "${f.kind.replaceFirstChar { it.uppercase() }} | $ext"

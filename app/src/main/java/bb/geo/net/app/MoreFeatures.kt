@@ -128,8 +128,8 @@ fun MainActivity.memoryMenu() {
 fun MainActivity.enforceTabLimit() {
   val max = prefs.getInt("max_tabs", 20)
   while (tabs.size > max) {
-    val idx = if (cur == 0) tabs.lastIndex else 0
-    if (idx == cur) break
+    // Never close the current tab or the one just added at the end.
+    val idx = (0 until tabs.lastIndex).firstOrNull { it != cur } ?: break
     tabs.removeAt(idx).s.close()
     if (idx < cur) cur--
   }

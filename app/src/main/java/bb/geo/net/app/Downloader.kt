@@ -102,7 +102,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           if (c.responseCode == 206 && total != null) {
             size = total
             // Boost uses many small pieces, so fast connections keep taking more work.
-            val n = if (boost) (total / 262_144L).toInt().coerceIn(1, minOf(1000, 2 * act.prefs.getInt("conns", CONNS_DEFAULT))) else 1
+            val n = (total / if (boost) 262_144L else 65_536L).toInt().coerceIn(1, if (boost) 1000 else 10)
             for (k in 0 until n) parts.add(longArrayOf(total * k / n, total * (k + 1) / n))
           } else if (boost) act.runOnUiThread { act.toast("This server does not allow boost. Using one connection.") }
           c.disconnect()
@@ -114,7 +114,7 @@ class Job(val url: String, var name: String, val id: String = System.nanoTime().
           RandomAccessFile(temp(act), "rw").use { f -> f.setLength(0); c.inputStream.use { copy(it, f, null) } }
         } else {
           val queue = java.util.concurrent.ConcurrentLinkedQueue(parts.filter { it[0] < it[1] })
-          val workers = if (boost) minOf(act.prefs.getInt("conns", CONNS_DEFAULT), queue.size).coerceAtLeast(1) else 1
+          val workers = if (boost) minOf(act.prefs.getInt("conns", CONNS_DEFAULT), queue.size).coerceAtLeast(1) else minOf(10, queue.size).coerceAtLeast(1)
           live = workers
           (1..workers).map {
             thread {

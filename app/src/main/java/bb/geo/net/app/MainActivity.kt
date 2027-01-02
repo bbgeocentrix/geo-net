@@ -221,7 +221,7 @@ class MainActivity : Activity() {
     }
     siteBtn = iconBtn(R.drawable.ic_info, "Site info") { siteInfo() }
     top.addView(siteBtn)
-    detectBtn = iconBtn(R.drawable.ic_bookmark, "Bookmark and downloads") { detectMenu() }
+    detectBtn = iconBtn(R.drawable.ic_download, "Bookmark and downloads") { detectMenu() }
     top.addView(detectBtn)
     top.addView(bar, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(iconBtn(R.drawable.ic_refresh, "Reload") { tab.s.reload() })

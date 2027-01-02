@@ -58,6 +58,7 @@ class SettingsActivity : Activity() {
           .forEach { (k, n) -> row(n, 17f) { done(k) } }
       }
       "general" -> {
+        toggle("Upload: compress JPEG photos (faster)", "upload_compress", false)
         toggle("Turbo loading (blocks trackers and web fonts)", "turbo", false); toggle("JavaScript", "js", true)
         keep("home", "Homepage URL"); keep("ua", "Custom user agent (empty = default)")
         row("Set as default browser") { defaultBrowser() }

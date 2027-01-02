@@ -100,14 +100,16 @@ fun MainActivity.extensionDropdown() {
   runtime.webExtensionController.list().accept { l ->
     val x = l.orEmpty().filter { it.id != "vid@geo.net" && it.id != "pick@geo.net" }
     val names = listOf("Add extension", "Manage extensions") +
-      x.map { (it.metaData.name ?: it.id) + (if (it.id in pins()) " (pinned)" else "") }
-    val icons = listOf(R.drawable.ic_ext_add, R.drawable.ic_ext_manage) + x.map { R.drawable.ic_puzzle }
-    dropdown(names, lpX, lpY, icons, 0.6f, { i, row -> if (i >= 2) row.extensionIcon(x[i - 2]) }) { i ->
+      x.map { (it.metaData.name ?: it.id) + (if (it.id in pins()) " (pinned)" else "") } +
+      "Select: remove / pin"
+    val icons = listOf(R.drawable.ic_ext_add, R.drawable.ic_ext_manage) + x.map { R.drawable.ic_puzzle } + R.drawable.ic_ext_manage
+    dropdown(names, lpX, lpY, icons, 0.6f, { i, row -> if (i >= 2 && i - 2 < x.size) row.extensionIcon(x[i - 2]) }) { i ->
       when (i) {
         0 -> ask("https link to .xpi (empty = Firefox Add-ons site)") {
           if (it.startsWith("https://")) install(it) else newTab("https://addons.mozilla.org/android/")
         }
         1 -> extensionManager()
+        x.size + 2 -> selectExtensions()
         else -> extensionActions(x[i - 2])
       }
     }

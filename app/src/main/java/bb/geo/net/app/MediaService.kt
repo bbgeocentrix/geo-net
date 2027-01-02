@@ -82,6 +82,7 @@ class MediaService : Service() {
       override fun onSkipToPrevious() = act("prev")
       override fun onFastForward() = act("ff")
       override fun onRewind() = act("rw")
+      override fun onCustomAction(action: String, extras: android.os.Bundle?) = act(action)
     })
     session.isActive = true
   }
@@ -112,7 +113,17 @@ class MediaService : Service() {
         PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
         PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND)
       .setState(if (Media.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-        PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
+        PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+      // Android 13+ draws its buttons from these, not from the notification actions.
+      .addCustomAction("rw", "Back 10s", android.R.drawable.ic_media_rew)
+      .addCustomAction("ff", "Fwd 15s", android.R.drawable.ic_media_ff)
+      .addCustomAction("stop", "Stop", android.R.drawable.ic_menu_close_clear_cancel)
+      .build())
+    session.setMetadata(android.media.MediaMetadata.Builder()
+      .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, Media.title)
+      .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, Media.artist)
+      .putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, Media.artwork)
+      .build())
     val open = PendingIntent.getActivity(this, 0,
       packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
     val builder = Notification.Builder(this, "media")
@@ -120,6 +131,7 @@ class MediaService : Service() {
       .setContentTitle(Media.title)
       .setContentText(Media.artist)
       .setContentIntent(open)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
       .setOngoing(Media.playing)
       .addAction(button("rw", android.R.drawable.ic_media_rew, "Back 10s"))
       .addAction(if (Media.playing) button("pause", android.R.drawable.ic_media_pause, "Pause")

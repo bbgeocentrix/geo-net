@@ -160,6 +160,8 @@ fun MainActivity.arrangeTop(top: LinearLayout) {
   names.removeAll(listOf("Extensions", "Passkeys and passwords"))
   val at = names.indexOf("Reload").let { if (it < 0) names.indexOf("Menu") else it + 1 }
   names.addAll(at, listOf("Extensions"))
+  // Bookmark star on the left of the address bar.
+  if ("Add bookmark" !in names) names.add(names.indexOf("Address"), "Add bookmark")
   names.forEach { n ->
     val v = views[n] ?: extra.find { it.name == n }?.let { a -> iconBtn(a.icon, a.name) { a.run() } }
     v?.let { top.addView(it) }

@@ -27,14 +27,16 @@ fun MainActivity.selectExtensions() {
     if (all.isEmpty()) { toast("No extensions"); return@accept }
     pickMany("Extensions", all.map { it.metaData.name ?: it.id }, -1, "Next") { s ->
       val chosen = s.map { all[it] }
-      if (chosen.isNotEmpty()) list("${chosen.size} selected", listOf("Enable", "Disable", "Remove", "Update")) { a ->
+      if (chosen.isNotEmpty()) list("${chosen.size} selected", listOf("Enable", "Disable", "Remove", "Update", "Pin", "Unpin")) { a ->
         val c = runtime.webExtensionController
         chosen.forEach { e ->
           when (a) {
             0 -> c.enable(e, EnableSource.USER)
             1 -> c.disable(e, EnableSource.USER)
-            2 -> c.uninstall(e)
-            else -> c.update(e)
+            2 -> c.uninstall(e).accept({ if (e.id in pins()) togglePin(e.id) }, { toast("Remove failed") })
+            3 -> c.update(e)
+            4 -> if (e.id !in pins()) togglePin(e.id)
+            else -> if (e.id in pins()) togglePin(e.id)
           }
         }
         toast("Done")

@@ -31,6 +31,11 @@ fun MainActivity.watchMedia(s: GeckoSession) {
     }
     override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
       Media.title = meta.title ?: "GEO-NET"
+      Media.artwork = null
+      meta.artwork?.getBitmap(256)?.accept { bmp ->
+        Media.artwork = bmp
+        if (Media.playing) Media.update(applicationContext)
+      }
       if (Media.playing) Media.update(applicationContext)
     }
     override fun onStop(session: GeckoSession, mediaSession: MediaSession) = Media.end(applicationContext)

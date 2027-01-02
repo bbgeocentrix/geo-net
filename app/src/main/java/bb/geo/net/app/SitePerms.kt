@@ -279,7 +279,12 @@ fun MainActivity.sitePrompts() = object : PromptDelegate {
       else {
         toast("Preparing upload...")
         Thread {
-          val local = try { uris.map { if (folder) localFolder(it) else localFile(it) } } catch (_: Exception) { null }
+          // Prepare up to 4 files at once.
+          val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+          val local = try {
+            uris.map { u -> pool.submit(java.util.concurrent.Callable { if (folder) localFolder(u) else localFile(u) }) }.map { it.get() }
+          } catch (_: Exception) { null }
+          pool.shutdown()
           runOnUiThread {
             if (local == null) { toast("Could not read the selection"); result.complete(prompt.dismiss()) }
             else result.complete(
