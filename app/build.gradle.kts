@@ -12,7 +12,15 @@ android {
     targetSdk = 35
     versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 0)
     versionName = "5.0"
-    ndk { abiFilters += "arm64-v8a" }
+  }
+  // One APK per processor type, plus a universal APK for any of them.
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86_64")
+      isUniversalApk = true
+    }
   }
   signingConfigs {
     create("geonet") {
