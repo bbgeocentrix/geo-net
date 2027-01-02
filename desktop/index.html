@@ -1,1 +1,55 @@
-
+<!doctype html><meta charset="utf-8"><title>GEO-NET</title>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#0a1020;color:#fff;font:13px sans-serif}
+div{display:flex;gap:4px;padding:4px}
+button,input{background:#1a2a4e;color:#fff;border:0;border-radius:14px;padding:6px 12px}
+input{flex:1}.on{background:#2b55a0}
+main{flex:1;position:relative}webview{position:absolute;inset:0;visibility:hidden}webview.show{visibility:visible}
+</style>
+<div id="tabs"></div>
+<div><button id="back">←</button><button id="fwd">→</button><button id="reload">⟳</button><button id="star">☆</button><input id="bar" placeholder="Search or URL"><button id="marks">Bookmarks</button><button id="add">＋</button><button id="close">✕</button></div>
+<div id="list" hidden></div><main></main>
+<script>
+const $ = id => document.getElementById(id), main = document.querySelector('main'), tabs = []
+let cur
+const saved = () => JSON.parse(localStorage.getItem('marks') || '[]')
+function show(t) {
+  cur = t
+  tabs.forEach(x => { x.view.classList.toggle('show', x === t); x.btn.className = x === t ? 'on' : '' })
+  $('bar').value = t.url
+}
+function newTab(url = 'https://duckduckgo.com') {
+  const t = { url, view: document.createElement('webview'), btn: document.createElement('button') }
+  t.view.setAttribute('allowpopups', '')
+  t.view.src = url
+  t.btn.textContent = 'New tab'
+  t.btn.onclick = () => show(t)
+  t.view.addEventListener('page-title-updated', e => t.btn.textContent = e.title.slice(0, 22))
+  const moved = e => { if (e.isMainFrame === false) return; t.url = e.url; if (t === cur) $('bar').value = e.url }
+  t.view.addEventListener('did-navigate', moved)
+  t.view.addEventListener('did-navigate-in-page', moved)
+  tabs.push(t); $('tabs').append(t.btn); main.append(t.view); show(t)
+}
+$('bar').onkeydown = e => {
+  const q = e.target.value.trim()
+  if (e.key !== 'Enter' || !q) return
+  cur.view.src = /^https?:\/\//.test(q) ? q : /^\S+\.\S+$/.test(q) ? 'https://' + q : 'https://duckduckgo.com/?q=' + encodeURIComponent(q)
+}
+$('back').onclick = () => cur.view.goBack()
+$('fwd').onclick = () => cur.view.goForward()
+$('reload').onclick = () => cur.view.reload()
+$('add').onclick = () => newTab()
+$('close').onclick = () => {
+  const i = tabs.indexOf(cur)
+  cur.view.remove(); cur.btn.remove(); tabs.splice(i, 1)
+  tabs.length ? show(tabs[Math.max(0, i - 1)]) : newTab()
+}
+$('star').onclick = () => localStorage.setItem('marks', JSON.stringify([...new Set([cur.url, ...saved()])]))
+$('marks').onclick = () => {
+  const l = $('list'); l.hidden = !l.hidden
+  l.style.flexWrap = 'wrap'
+  l.replaceChildren(...saved().map(u => Object.assign(document.createElement('button'), { textContent: u.slice(0, 40), onclick: () => { cur.view.src = u; l.hidden = true } })))
+}
+document.head.insertAdjacentHTML('beforeend', '<style>[hidden]{display:none!important}</style>')
+newTab()
+</script>

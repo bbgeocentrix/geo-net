@@ -1,0 +1,18 @@
+{
+  "name": "geo-net-desktop",
+  "productName": "GEO-NET",
+  "version": "1.0.0",
+  "description": "GEO-NET desktop browser",
+  "author": "GEO-NET",
+  "main": "main.js",
+  "devDependencies": { "electron": "45.8.3", "electron-builder": "26.0.12" },
+  "build": {
+    "appId": "bb.geo.net.desktop",
+    "files": ["main.js", "index.html"],
+    "win": { "target": ["nsis", "portable", "zip"] },
+    "nsis": { "artifactName": "GEO-NET-Setup.${ext}" },
+    "portable": { "artifactName": "GEO-NET-Portable.${ext}" },
+    "mac": { "target": ["dmg", "zip"], "identity": "-" },
+    "artifactName": "GEO-NET-${os}-${arch}.${ext}"
+  }
+}
